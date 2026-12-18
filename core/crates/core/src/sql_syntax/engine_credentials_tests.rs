@@ -84,6 +84,17 @@ const CASES: &[(SqlGrammar, &[&str], &str)] = &[
         ],
         "CREATE ROLE r WITH LOGIN = true",
     ),
+    (
+        SqlGrammar::Oracle,
+        &[
+            "CREATE USER u IDENTIFIED BY p",
+            "ALTER USER u IDENTIFIED BY \"p\"",
+            "CREATE DATABASE LINK l CONNECT TO u IDENTIFIED BY p USING 'db'",
+            "CREATE ROLE r IDENTIFIED BY p",
+            "GRANT CREATE SESSION TO u IDENTIFIED BY p",
+        ],
+        "SELECT * FROM users",
+    ),
     (SqlGrammar::Redis, &["AUTH s3cret"], "GET k"),
     (
         SqlGrammar::Mongo,
@@ -118,12 +129,13 @@ fn an_engine_is_named_by_its_driver_id_or_by_the_apple_apps_database_type() {
         (&["cassandra", "Cassandra", "ScyllaDB"], SqlGrammar::Cql),
         (&["redis", "Redis"], SqlGrammar::Redis),
         (&["mongodb", "MongoDB"], SqlGrammar::Mongo),
+        (&["oracle", "Oracle"], SqlGrammar::Oracle),
     ] {
         for name in names {
             assert_eq!(SqlGrammar::of_engine(name), Some(grammar), "{name}");
         }
     }
-    for unknown in ["Oracle", "Redshift", "Snowflake", "", "postgresql"] {
+    for unknown in ["Redshift", "Snowflake", "", "postgresql"] {
         assert_eq!(SqlGrammar::of_engine(unknown), None, "{unknown}");
     }
 }

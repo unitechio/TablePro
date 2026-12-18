@@ -165,6 +165,31 @@ const DUCKDB: &[&str] = &[
     "USE",
 ];
 
+const ORACLE: &[&str] = &[
+    "CONNECT",
+    "DECLARE",
+    "DUAL",
+    "EXCEPTION",
+    "FETCH",
+    "LOOP",
+    "MERGE",
+    "MINUS",
+    "NEXT",
+    "OFFSET",
+    "ONLY",
+    "PACKAGE",
+    "PIVOT",
+    "PROCEDURE",
+    "RAISE",
+    "RETURNING",
+    "ROWNUM",
+    "SEQUENCE",
+    "START",
+    "SYNONYM",
+    "TRIGGER",
+    "TYPE",
+];
+
 const CQL: &[&str] = &[
     "ALLOW",
     "APPLY",
@@ -207,6 +232,7 @@ impl SqlGrammar {
             Self::ClickHouse => (COMMON, CLICKHOUSE),
             Self::DuckDb => (COMMON, DUCKDB),
             Self::Cql => (COMMON, CQL),
+            Self::Oracle => (COMMON, ORACLE),
             Self::Redis | Self::Mongo => (&[], &[]),
         };
         common.iter().chain(own).copied()
@@ -231,6 +257,8 @@ mod tests {
         assert!(!has(SqlGrammar::MsSql, "LIMIT"));
         assert!(has(SqlGrammar::ClickHouse, "PREWHERE"));
         assert!(has(SqlGrammar::DuckDb, "QUALIFY"));
+        assert!(has(SqlGrammar::Oracle, "ROWNUM"));
+        assert!(!has(SqlGrammar::Oracle, "LIMIT"));
     }
 
     #[test]

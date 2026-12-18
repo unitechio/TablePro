@@ -132,7 +132,6 @@ pub enum TerminalCliEngine {
     MongoDb,
     ClickHouse,
     SqlServer,
-    // No core driver serves Oracle, so only an app with its own builds this target.
     Oracle,
 }
 

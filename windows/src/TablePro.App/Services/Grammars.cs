@@ -14,6 +14,7 @@ internal static class Grammars
         "cassandra" => SqlGrammar.Cql,
         "redis" => SqlGrammar.Redis,
         "mongodb" => SqlGrammar.Mongo,
+        "oracle" => SqlGrammar.Oracle,
         _ => SqlGrammar.Sqlite,
     };
 }

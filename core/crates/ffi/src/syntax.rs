@@ -4,7 +4,7 @@ use tablepro_core::sql_syntax::{SqlGrammar, SyntaxKind, syntax_tokens};
 use crate::window_abi::{TpStatementSpan, TpSyntaxToken};
 
 // Indexed by the grammar codes of `tablepro_syntax_tokens`, in `SqlGrammar`'s declaration order.
-const GRAMMARS: [SqlGrammar; 9] = [
+const GRAMMARS: [SqlGrammar; 10] = [
     SqlGrammar::PostgreSql,
     SqlGrammar::MySql,
     SqlGrammar::Sqlite,
@@ -14,6 +14,7 @@ const GRAMMARS: [SqlGrammar; 9] = [
     SqlGrammar::Cql,
     SqlGrammar::Redis,
     SqlGrammar::Mongo,
+    SqlGrammar::Oracle,
 ];
 
 // How an editor reads its text, for the calls that take no session; in `SqlGrammar`'s declaration order.
@@ -28,6 +29,7 @@ pub enum SqlGrammarTag {
     Cql,
     Redis,
     Mongo,
+    Oracle,
 }
 
 impl From<SqlGrammarTag> for SqlGrammar {
@@ -42,6 +44,7 @@ impl From<SqlGrammarTag> for SqlGrammar {
             SqlGrammarTag::Cql => Self::Cql,
             SqlGrammarTag::Redis => Self::Redis,
             SqlGrammarTag::Mongo => Self::Mongo,
+            SqlGrammarTag::Oracle => Self::Oracle,
         }
     }
 }

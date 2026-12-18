@@ -476,6 +476,7 @@ fn database_type(driver_id: &str) -> &str {
         "mongodb" => "MongoDB",
         "mssql" => "SQL Server",
         "mysql" => "MySQL",
+        "oracle" => "Oracle",
         "postgres" => "PostgreSQL",
         "redis" => "Redis",
         "sqlite" => "SQLite",

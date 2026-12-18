@@ -100,6 +100,7 @@ static MSSQL: DriverCapabilities = network(
 static CLICKHOUSE: DriverCapabilities = network(8123, DataModel::Relational, Some(FULL_TLS));
 static CASSANDRA: DriverCapabilities = network(9042, DataModel::Relational, Some(FULL_TLS));
 static REDIS: DriverCapabilities = network(6379, DataModel::KeyValue, Some(FULL_TLS));
+static ORACLE: DriverCapabilities = network(1521, DataModel::Relational, Some(FULL_TLS));
 static MONGODB: DriverCapabilities = DriverCapabilities {
     network_options: &[NetworkOption::DnsSeedList, NetworkOption::AuthDatabase],
     ..network(27017, DataModel::Document, Some(FULL_TLS))
@@ -175,6 +176,7 @@ fn drivers() -> DriverRegistry {
         ("cassandra", &CASSANDRA),
         ("redis", &REDIS),
         ("mongodb", &MONGODB),
+        ("oracle", &ORACLE),
         ("sqlite", &SQLITE),
         ("duckdb", &DUCKDB),
     ])
@@ -763,6 +765,7 @@ fn every_engine_maps_to_its_driver_and_a_network_port_of_zero_takes_the_default(
         ("ScyllaDB", "cassandra", 9042),
         ("Redis", "redis", 6379),
         ("MongoDB", "mongodb", 27017),
+        ("Oracle", "oracle", 1521),
     ];
     for (engine, driver_id, port) in cases {
         let saved = mapped(ForeignConnection {

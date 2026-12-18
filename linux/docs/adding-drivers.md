@@ -1,6 +1,6 @@
 # Adding a database driver
 
-Every engine is one crate under `core/crates/drivers/`, linked into the app at compile time and registered in one place. There is no plugin system ([ADR 0001](decisions/0001-no-plugin-system.md)). The contract a driver implements lives in `tablepro-core` and is described here; [ADR 0016](decisions/0016-driver-contract-v2.md) records why it has this shape. How each shipped engine meets it: [PostgreSQL](drivers/postgresql.md), [MySQL and MariaDB](drivers/mysql.md), [SQLite](drivers/sqlite.md), [DuckDB](drivers/duckdb.md), [SQL Server](drivers/sql-server.md), [ClickHouse](drivers/clickhouse.md), [Cassandra and ScyllaDB](drivers/cassandra.md), [Redis](drivers/redis.md), [MongoDB](drivers/mongodb.md). An engine that does not speak SQL meets the same contract the way [Engines without SQL](#engines-without-sql) says.
+Every engine is one crate under `core/crates/drivers/`, linked into the app at compile time and registered in one place. There is no plugin system ([ADR 0001](decisions/0001-no-plugin-system.md)). The contract a driver implements lives in `tablepro-core` and is described here; [ADR 0016](decisions/0016-driver-contract-v2.md) records why it has this shape. How each shipped engine meets it: [PostgreSQL](drivers/postgresql.md), [MySQL and MariaDB](drivers/mysql.md), [SQLite](drivers/sqlite.md), [DuckDB](drivers/duckdb.md), [SQL Server](drivers/sql-server.md), [ClickHouse](drivers/clickhouse.md), [Cassandra and ScyllaDB](drivers/cassandra.md), [Redis](drivers/redis.md), [MongoDB](drivers/mongodb.md), [Oracle](drivers/oracle.md). An engine that does not speak SQL meets the same contract the way [Engines without SQL](#engines-without-sql) says.
 
 The work, in order:
 
@@ -89,7 +89,7 @@ pub trait DatabaseDriver: Send + Sync {
 }
 ```
 
-`id()` is written into saved connections and never changes once shipped. The ids in use are `postgres`, `mysql`, `sqlite`, `duckdb`, `mssql`, `clickhouse`, `cassandra`, `redis` and `mongodb`.
+`id()` is written into saved connections and never changes once shipped. The ids in use are `postgres`, `mysql`, `sqlite`, `duckdb`, `mssql`, `clickhouse`, `cassandra`, `redis`, `mongodb`, `hana` and `oracle`.
 
 ### Capabilities
 

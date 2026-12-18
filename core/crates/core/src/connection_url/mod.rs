@@ -22,7 +22,8 @@ pub struct ConnectionUrl {
     pub port: Option<u16>,
     pub username: String,
     pub password: Option<SecretString>,
-    // The database name or number, the keyspace, or a file engine's path.
+    // The database name or number, the keyspace, an Oracle service name
+    // (or `sid:<sid>`), or a file engine's path.
     pub database: String,
     pub tls: UrlTls,
     pub options: NetworkOptions,
@@ -52,6 +53,7 @@ enum Engine {
     Redis { tls: bool },
     Clickhouse,
     Cassandra,
+    Oracle,
     Sqlite,
     Duckdb,
 }
@@ -79,6 +81,7 @@ impl Engine {
             "rediss" | "valkeys" => Self::Redis { tls: true },
             "clickhouse" | "ch" => Self::Clickhouse,
             "cassandra" | "cql" | "scylla" | "scylladb" => Self::Cassandra,
+            "oracle" => Self::Oracle,
             "sqlite" | "sqlite3" => Self::Sqlite,
             "duckdb" => Self::Duckdb,
             _ => return None,
@@ -94,6 +97,7 @@ impl Engine {
             Self::Redis { .. } => "redis",
             Self::Clickhouse => "clickhouse",
             Self::Cassandra => "cassandra",
+            Self::Oracle => "oracle",
             Self::Sqlite => "sqlite",
             Self::Duckdb => "duckdb",
         }
@@ -402,6 +406,15 @@ fn read_parameter(engine: Engine, draft: &mut Draft, key: &str, value: String) -
         (Engine::Mssql, "servername") if draft.host.is_empty() => draft.host = value,
         (Engine::Mssql, "instancename") => draft.instance = !value.trim().is_empty(),
         (Engine::Mysql { .. }, "socket" | "unix_socket") => draft.socket = Some(value),
+        // The path names the service first, as a path names the database.
+        (Engine::Oracle, "service_name" | "servicename") if !draft.path_database => {
+            draft.database = value;
+        }
+        // A SID rides in the database field behind `sid:`, the spelling
+        // the connection form and the driver read.
+        (Engine::Oracle, "sid") if !draft.path_database && !value.trim().is_empty() => {
+            draft.database = format!("sid:{}", value.trim());
+        }
         (_, "user" | "username") => draft.query_user = Some(value),
         (_, "password") => draft.query_password = Some(SecretString::from(value)),
         _ => draft.unread(key),
@@ -496,7 +509,7 @@ fn finish(engine: Engine, draft: &mut Draft, more: &[HostPort], fragment: &str) 
         Engine::Clickhouse => clickhouse_port(draft),
         // Microsoft's drivers encrypt and check the certificate unless told otherwise.
         Engine::Mssql => draft.tls.by_scheme = Some(Wanted::VerifyFull),
-        Engine::Cassandra | Engine::Sqlite | Engine::Duckdb => {}
+        Engine::Cassandra | Engine::Oracle | Engine::Sqlite | Engine::Duckdb => {}
     }
     if draft.host.is_empty() && !engine.has_local_socket() {
         return Err(ConnectionUrlError::NoHost);

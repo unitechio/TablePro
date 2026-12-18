@@ -523,6 +523,22 @@ fn cassandra_and_scylla_take_a_keyspace() {
 }
 
 #[test]
+fn an_oracle_url_names_a_service_or_a_sid() {
+    let parsed = read("oracle://scott:tiger@db.example.com:1521/ORCLPDB1");
+    assert_eq!(parsed.driver_id, "oracle");
+    assert_eq!(parsed.host, "db.example.com");
+    assert_eq!(parsed.port, Some(1521));
+    assert_eq!(parsed.username, "scott");
+    assert_eq!(password(&parsed), Some("tiger"));
+    assert_eq!(parsed.database, "ORCLPDB1");
+
+    assert_eq!(read("oracle://scott@db.example.com?sid=ORCL").database, "sid:ORCL");
+    assert_eq!(read("oracle://scott@db.example.com?service_name=PROD").database, "PROD");
+    // The path wins over a parameter, as it does for a database name.
+    assert_eq!(read("oracle://scott@db.example.com/PROD?sid=ORCL").database, "PROD");
+}
+
+#[test]
 fn a_file_url_keeps_a_windows_drive_and_a_unix_path() {
     assert_eq!(read("sqlite:///C:/data/app.db").database, "C:/data/app.db");
     assert_eq!(read("sqlite:///home/ada/app.db").database, "/home/ada/app.db");

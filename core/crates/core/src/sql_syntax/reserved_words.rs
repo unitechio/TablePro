@@ -6,7 +6,8 @@
 //! the words its parser takes as a clause, an operator or a literal
 //! wherever they stand. DuckDB's are the `reserved` and `type_function`
 //! words of its `duckdb_keywords()`. CQL's is `reserved_keywords.txt` from
-//! the Apache Cassandra 5.0 jar.
+//! the Apache Cassandra 5.0 jar. Oracle's is the `RESERVED = 'Y'` rows of
+//! `V$RESERVED_KEYWORDS`.
 
 use crate::sql_syntax::SqlGrammar;
 use crate::sql_syntax::mongo;
@@ -105,6 +106,16 @@ const CQL: &str = "
     UNLOGGED UPDATE USE USING VIEW WHERE WITH
 ";
 
+const ORACLE: &str = "
+    ACCESS ADD ALL ALTER AND ANY AS ASC AUDIT BETWEEN BY CHAR CHECK CLUSTER COLUMN COMMENT COMPRESS CONNECT
+    CREATE CURRENT DATE DECIMAL DEFAULT DELETE DESC DISTINCT DROP ELSE EXCLUSIVE EXISTS FILE FLOAT FOR FROM
+    GRANT GROUP HAVING IDENTIFIED IMMEDIATE IN INCREMENT INDEX INITIAL INSERT INTEGER INTERSECT INTO IS LEVEL
+    LIKE LOCK LONG MAXEXTENTS MINUS MLSLABEL MODE MODIFY NOAUDIT NOCOMPRESS NOT NOWAIT NULL NUMBER OF OFFLINE
+    ON ONLINE OPTION OR ORDER PCTFREE PRIOR PRIVILEGES PUBLIC RAW RENAME RESOURCE REVOKE ROW ROWID ROWNUM ROWS
+    SELECT SESSION SET SHARE SIZE SMALLINT START SUCCESSFUL SYNONYM SYSDATE TABLE THEN TO TRIGGER UID UNION
+    UNIQUE UPDATE USER VALIDATE VALUES VARCHAR VARCHAR2 VIEW WHENEVER WHERE WITH
+";
+
 impl SqlGrammar {
     /// Whether `name` reads as the same identifier written without
     /// quotes.
@@ -130,16 +141,22 @@ impl SqlGrammar {
             Self::ClickHouse | Self::Cql => c.is_ascii_alphabetic(),
             _ => c.is_alphabetic(),
         };
-        // A CQL name starts with a letter, never an underscore.
-        let start = letter(first) || (first == '_' && self != Self::Cql) || (self == Self::MsSql && first == '#');
+        // A CQL or Oracle name starts with a letter, never an underscore.
+        let start = letter(first)
+            || (first == '_' && !matches!(self, Self::Cql | Self::Oracle))
+            || (self == Self::MsSql && first == '#');
         let part = |c: char| {
             letter(c)
                 || c.is_ascii_digit()
                 || c == '_'
                 || (c == '$' && !matches!(self, Self::ClickHouse | Self::Cql))
                 || (self == Self::MsSql && matches!(c, '#' | '@'))
+                || (self == Self::Oracle && c == '#')
         };
-        let folds = matches!(self, Self::PostgreSql | Self::Cql) && name.chars().any(char::is_uppercase);
+        // PostgreSQL and CQL fold a bare name down, Oracle folds it up, so
+        // a name in the other case reads as a different one there.
+        let folds = (matches!(self, Self::PostgreSql | Self::Cql) && name.chars().any(char::is_uppercase))
+            || (self == Self::Oracle && name.chars().any(char::is_lowercase));
         start && chars.all(part) && !folds && !self.is_reserved(name)
     }
 
@@ -158,6 +175,7 @@ impl SqlGrammar {
             Self::ClickHouse => CLICKHOUSE,
             Self::DuckDb => DUCKDB,
             Self::Cql => CQL,
+            Self::Oracle => ORACLE,
             Self::Redis | Self::Mongo => "",
         }
     }
@@ -183,11 +201,16 @@ mod tests {
     #[test]
     fn plain_names_stay_bare() {
         for grammar in SqlGrammar::SQL {
-            assert!(grammar.is_bare_identifier("users"), "{grammar:?}");
-            assert!(grammar.is_bare_identifier("order_items_2"), "{grammar:?}");
+            // Oracle folds a bare name up, so its plain name is upper case.
+            let (users, items) = match grammar {
+                SqlGrammar::Oracle => ("USERS", "ORDER_ITEMS_2"),
+                _ => ("users", "order_items_2"),
+            };
+            assert!(grammar.is_bare_identifier(users), "{grammar:?}");
+            assert!(grammar.is_bare_identifier(items), "{grammar:?}");
             assert_eq!(
                 grammar.is_bare_identifier("_draft"),
-                grammar != SqlGrammar::Cql,
+                !matches!(grammar, SqlGrammar::Cql | SqlGrammar::Oracle),
                 "{grammar:?}"
             );
         }
@@ -230,6 +253,9 @@ mod tests {
             assert!(!grammar.is_bare_identifier("a-b"), "{grammar:?}");
         }
         assert!(!SqlGrammar::PostgreSql.is_bare_identifier("Users"));
+        assert!(!SqlGrammar::Oracle.is_bare_identifier("Users"));
+        assert!(SqlGrammar::Oracle.is_bare_identifier("USERS"));
+        assert!(SqlGrammar::Oracle.is_bare_identifier("EMP$HIST#1"));
         assert!(!SqlGrammar::ClickHouse.is_bare_identifier("đơn"));
         assert!(!SqlGrammar::ClickHouse.is_bare_identifier("a$b"));
     }
@@ -250,5 +276,7 @@ mod tests {
         assert!(!SqlGrammar::ClickHouse.is_bare_identifier("nan"));
         assert!(!SqlGrammar::DuckDb.is_bare_identifier("qualify"));
         assert!(!SqlGrammar::DuckDb.is_bare_identifier("map"));
+        assert!(!SqlGrammar::Oracle.is_bare_identifier("rownum"));
+        assert!(!SqlGrammar::Oracle.is_bare_identifier("level"));
     }
 }

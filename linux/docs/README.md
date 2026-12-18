@@ -29,6 +29,7 @@ The reference for working on the Linux app. Start with [ARCHITECTURE.md](../ARCH
 | Cassandra and ScyllaDB | [drivers/cassandra.md](drivers/cassandra.md) |
 | SQLite | [drivers/sqlite.md](drivers/sqlite.md) |
 | DuckDB | [drivers/duckdb.md](drivers/duckdb.md) |
+| Oracle | [drivers/oracle.md](drivers/oracle.md) |
 
 ## Decisions
 

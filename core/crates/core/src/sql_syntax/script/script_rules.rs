@@ -16,6 +16,10 @@ pub(crate) enum CompoundRule {
     /// CQL's `BEGIN [UNLOGGED | COUNTER] BATCH ... APPLY BATCH`, whose
     /// statements cqlsh sends as one.
     Batch,
+    /// A PL/SQL block or unit: `DECLARE`/`BEGIN ... END`, and a created
+    /// procedure, function, package or trigger, whose declarations and
+    /// body hold their own `;`.
+    PlSqlBody,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -316,6 +320,37 @@ const DUCKDB: ScriptRules = ScriptRules {
     },
 };
 
+/// Oracle: `'` strings and `"` names with doubling, `--` and `/* */`
+/// comments that do not nest, and `$` and `#` inside a name. A `q'[...]`
+/// string is not read as one yet, so a `;` inside it splits the statement.
+const ORACLE: ScriptRules = ScriptRules {
+    boundary: Boundary::Semicolon,
+    compound: CompoundRule::PlSqlBody,
+    parens_hold_semicolons: false,
+    batch_error: BatchErrorPolicy::StopScript,
+    syntax: ScriptSyntax {
+        single_quote: quote(QuoteKind::StringLiteral, BackslashPolicy::Never),
+        double_quote: quote(QuoteKind::QuotedIdentifier, BackslashPolicy::Never),
+        backtick: None,
+        bracket_identifier: BracketIdentifier::None,
+        escape_string_prefix: false,
+        escape_string_continues: false,
+        dash_comment_needs_space: false,
+        line_comment_ends_at_cr: true,
+        hash_comment: HashComment::None,
+        slash_slash_comment: false,
+        nested_block_comments: false,
+        executable_comments: false,
+        dollar_quote: DollarQuote::None,
+        digit_separators: false,
+        tcl_parameters: false,
+        byte_order_mark_is_space: false,
+        blanks_unicode_spaces: false,
+        word_start_extra: b"",
+        word_part_extra: b"$#",
+    },
+};
+
 /// `None` for Redis and MongoDB, whose languages have no SQL rules.
 pub(crate) fn rules_for(grammar: SqlGrammar) -> Option<&'static ScriptRules> {
     match grammar {
@@ -326,6 +361,7 @@ pub(crate) fn rules_for(grammar: SqlGrammar) -> Option<&'static ScriptRules> {
         SqlGrammar::ClickHouse => Some(&CLICKHOUSE),
         SqlGrammar::DuckDb => Some(&DUCKDB),
         SqlGrammar::Cql => Some(&CQL),
+        SqlGrammar::Oracle => Some(&ORACLE),
         SqlGrammar::Redis | SqlGrammar::Mongo => None,
     }
 }

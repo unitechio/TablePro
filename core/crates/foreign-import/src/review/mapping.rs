@@ -35,6 +35,7 @@ const DRIVER_IDS: &[(&str, &str)] = &[
     ("ScyllaDB", "cassandra"),
     ("Redis", "redis"),
     ("MongoDB", "mongodb"),
+    ("Oracle", "oracle"),
 ];
 
 #[derive(Debug, Clone)]

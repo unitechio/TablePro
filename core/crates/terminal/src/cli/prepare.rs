@@ -8,8 +8,8 @@ use thiserror::Error;
 
 use super::probe::detect_flavour;
 use super::{
-    CliEngine, CliFlavour, CliHost, CliMongo, CliOracle, CliPlan, CliRefusal, CliRoute, CliScript, CliTarget, CliTls,
-    CliTool, cli_route, file_through_relay, plan_cli, plan_cli_script,
+    CliEngine, CliFlavour, CliHost, CliMongo, CliOracle, CliOracleRole, CliPlan, CliRefusal, CliRoute, CliScript,
+    CliTarget, CliTls, CliTool, cli_route, file_through_relay, plan_cli, plan_cli_script,
 };
 use crate::credentials::{CredentialError, CredentialRoot, SessionDir};
 
@@ -25,6 +25,7 @@ impl CliEngine {
             "mongodb" => Self::MongoDb,
             "clickhouse" => Self::ClickHouse,
             "mssql" => Self::SqlServer,
+            "oracle" => Self::Oracle,
             _ => return None,
         })
     }
@@ -103,6 +104,28 @@ pub fn target_from_request(driver_id: &str, source: CliSource<'_>) -> Option<(Cl
                     (opened.unwrap_or_default().to_owned(), None)
                 }
             };
+            // The connection's database field is a service name, or a SID
+            // behind `sid:`, and its username may end in a role, as the
+            // Oracle driver reads them.
+            let (database, user, oracle) = match engine {
+                CliEngine::Oracle => {
+                    let (database, sid) = match database.strip_prefix("sid:") {
+                        Some(sid) => (sid.trim().to_owned(), true),
+                        None => (database, false),
+                    };
+                    let (user, role) = oracle_role(&user);
+                    (
+                        database,
+                        user,
+                        CliOracle {
+                            sid,
+                            role,
+                            ..CliOracle::default()
+                        },
+                    )
+                }
+                _ => (database, user, CliOracle::default()),
+            };
             let tls = CliTls {
                 channel_binding: options.channel_binding,
                 certificate_login: engine == CliEngine::ClickHouse && tls.client_identity.is_some(),
@@ -127,7 +150,7 @@ pub fn target_from_request(driver_id: &str, source: CliSource<'_>) -> Option<(Cl
                 redis_database,
                 relay_port: None,
                 mongo,
-                oracle: CliOracle::default(),
+                oracle,
             };
             let route = match ssh_tunnel {
                 true => CliRoute::SshTunnel,
@@ -136,6 +159,21 @@ pub fn target_from_request(driver_id: &str, source: CliSource<'_>) -> Option<(Cl
             Some((target, route))
         }
     }
+}
+
+// A username as the Oracle driver reads it: `sys as sysdba` is the user
+// and the role it logs in with.
+fn oracle_role(user: &str) -> (String, CliOracleRole) {
+    let trimmed = user.trim();
+    for (suffix, role) in [
+        (" as sysdba", CliOracleRole::SysDba),
+        (" as sysoper", CliOracleRole::SysOper),
+    ] {
+        if trimmed.len() > suffix.len() && trimmed[trimmed.len() - suffix.len()..].eq_ignore_ascii_case(suffix) {
+            return (trimmed[..trimmed.len() - suffix.len()].trim_end().to_owned(), role);
+        }
+    }
+    (user.to_owned(), CliOracleRole::Normal)
 }
 
 // MongoDB's default port, which a member written without one takes, as the driver reads it.

@@ -17,6 +17,7 @@ impl SqlGrammar {
             "cassandra" | "Cassandra" | "ScyllaDB" => Some(Self::Cql),
             "redis" | "Redis" => Some(Self::Redis),
             "mongodb" | "MongoDB" => Some(Self::Mongo),
+            "oracle" | "Oracle" => Some(Self::Oracle),
             _ => None,
         }
     }
@@ -36,6 +37,7 @@ impl SqlGrammar {
             Self::ClickHouse => &CLICKHOUSE,
             Self::DuckDb => &DUCKDB,
             Self::Cql => &CQL,
+            Self::Oracle => &ORACLE,
             Self::Redis | Self::Mongo => &ARGUMENTS,
         }
     }
@@ -356,6 +358,27 @@ const CQL: CredentialRules = CredentialRules {
     conditional_prefixes: &[
         (&["CREATE", "ROLE"], &["PASSWORD", "HASHED"]),
         (&["ALTER", "ROLE"], &["PASSWORD", "HASHED"]),
+    ],
+    carriers: &[],
+    secret_parameters: &[],
+};
+
+// Statements whose text can hold a password or a connection string. A
+// user, a role and a database link take theirs after IDENTIFIED BY, and
+// a credential's secret is the password it stores for a remote login.
+const ORACLE: CredentialRules = CredentialRules {
+    statement_prefixes: &[
+        &["CREATE", "USER"],
+        &["ALTER", "USER"],
+        &["CREATE", "DATABASE", "LINK"],
+        &["ALTER", "DATABASE", "LINK"],
+        &["CREATE", "CREDENTIAL"],
+        &["ALTER", "CREDENTIAL"],
+    ],
+    conditional_prefixes: &[
+        (&["CREATE", "ROLE"], &["IDENTIFIED"]),
+        (&["ALTER", "ROLE"], &["IDENTIFIED"]),
+        (&["GRANT"], &["IDENTIFIED"]),
     ],
     carriers: &[],
     secret_parameters: &[],

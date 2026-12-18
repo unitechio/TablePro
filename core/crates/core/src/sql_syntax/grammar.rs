@@ -14,11 +14,14 @@ pub enum SqlGrammar {
     Cql,
     Redis,
     Mongo,
+    /// Oracle Database and its PL/SQL. Declared last so the grammar
+    /// codes the FFI hands out keep their numbers.
+    Oracle,
 }
 
 impl SqlGrammar {
     /// The grammars that are SQL.
-    pub const SQL: [SqlGrammar; 7] = [
+    pub const SQL: [SqlGrammar; 8] = [
         SqlGrammar::PostgreSql,
         SqlGrammar::MySql,
         SqlGrammar::Sqlite,
@@ -26,6 +29,7 @@ impl SqlGrammar {
         SqlGrammar::ClickHouse,
         SqlGrammar::DuckDb,
         SqlGrammar::Cql,
+        SqlGrammar::Oracle,
     ];
 }
 
@@ -46,9 +50,9 @@ impl SqlGrammar {
         static MSSQL: MsSqlDialect = MsSqlDialect {};
         static CLICKHOUSE: ClickHouseDialect = ClickHouseDialect {};
         static DUCKDB: DuckDbDialect = DuckDbDialect {};
-        // sqlparser has no CQL dialect. CQL's expressions are a subset of
-        // what the generic one reads, and its types are parsed by the
-        // driver's own dialect.
+        // sqlparser has no CQL or Oracle dialect. CQL's expressions are a
+        // subset of what the generic one reads, and its types are parsed by
+        // the driver's own dialect, as Oracle's are.
         static GENERIC: GenericDialect = GenericDialect {};
 
         match self {
@@ -58,7 +62,7 @@ impl SqlGrammar {
             Self::MsSql => Some(&MSSQL),
             Self::ClickHouse => Some(&CLICKHOUSE),
             Self::DuckDb => Some(&DUCKDB),
-            Self::Cql => Some(&GENERIC),
+            Self::Cql | Self::Oracle => Some(&GENERIC),
             Self::Redis | Self::Mongo => None,
         }
     }

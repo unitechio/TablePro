@@ -15,6 +15,7 @@ public enum SqlGrammar
     Cql,
     Redis,
     Mongo,
+    Oracle,
 }
 
 public enum SyntaxKind : byte

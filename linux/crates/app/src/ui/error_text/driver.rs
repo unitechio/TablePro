@@ -243,6 +243,7 @@ fn server_code_text(code: &ServerCode) -> String {
         // Redis names its errors by a word, such as WRONGTYPE.
         ServerCode::Redis { .. } => number,
         ServerCode::Mongo { .. } => crate::i18n::gettext_f("MongoDB error {code}", &[("code", &number)]),
+        ServerCode::Oracle { .. } => crate::i18n::gettext_f("Oracle error {code}", &[("code", &number)]),
     }
 }
 

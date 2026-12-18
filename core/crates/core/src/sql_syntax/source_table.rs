@@ -281,6 +281,9 @@ fn names_the_table(parts: &[&Ident], qualifiers: &[&Ident], schema: Option<&Iden
 fn resolved_name(ident: &Ident, grammar: SqlGrammar) -> String {
     if ident.quote_style.is_none() && matches!(grammar, SqlGrammar::PostgreSql | SqlGrammar::Cql) {
         ident.value.to_ascii_lowercase()
+    } else if ident.quote_style.is_none() && grammar == SqlGrammar::Oracle {
+        // Oracle folds an unquoted name to upper case.
+        ident.value.to_ascii_uppercase()
     } else {
         ident.value.clone()
     }
@@ -292,9 +295,12 @@ pub fn same_name(left: &str, right: &str, grammar: SqlGrammar) -> bool {
         SqlGrammar::MySql | SqlGrammar::Sqlite | SqlGrammar::DuckDb | SqlGrammar::MsSql => {
             left.eq_ignore_ascii_case(right)
         }
-        SqlGrammar::PostgreSql | SqlGrammar::ClickHouse | SqlGrammar::Cql | SqlGrammar::Redis | SqlGrammar::Mongo => {
-            left == right
-        }
+        SqlGrammar::PostgreSql
+        | SqlGrammar::ClickHouse
+        | SqlGrammar::Cql
+        | SqlGrammar::Redis
+        | SqlGrammar::Mongo
+        | SqlGrammar::Oracle => left == right,
     }
 }
 

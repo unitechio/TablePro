@@ -638,6 +638,15 @@
   <data name="DatabaseBox.PlaceholderText" xml:space="preserve">
     <value>Optional</value>
   </data>
+  <data name="OracleDatabaseHeader" xml:space="preserve">
+    <value>Service name</value>
+  </data>
+  <data name="OracleDatabasePlaceholder" xml:space="preserve">
+    <value>Service name, or sid:ORCL for a SID</value>
+  </data>
+  <data name="OracleUserPlaceholder" xml:space="preserve">
+    <value>Username, or username as sysdba / as sysoper</value>
+  </data>
   <data name="FileBox.Header" xml:space="preserve">
     <value>File</value>
   </data>

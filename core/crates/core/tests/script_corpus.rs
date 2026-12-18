@@ -78,6 +78,26 @@ fn dollar_quoted_body_hides_semicolons() {
 }
 
 #[test]
+fn a_plsql_unit_is_one_statement() {
+    let text = "CREATE OR REPLACE PROCEDURE p IS\n    x NUMBER;\nBEGIN\n    x := 1;\n    IF x > 0 THEN\n        x := 2;\n    END IF;\nEND p;\nSELECT 1 FROM DUAL;";
+    assert_eq!(
+        statements(SqlGrammar::Oracle, text),
+        [
+            "CREATE OR REPLACE PROCEDURE p IS\n    x NUMBER;\nBEGIN\n    x := 1;\n    IF x > 0 THEN\n        x := 2;\n    END IF;\nEND p",
+            "SELECT 1 FROM DUAL"
+        ]
+    );
+    let block = "DECLARE x NUMBER; BEGIN x := CASE WHEN x > 0 THEN 1 ELSE 2 END; END; SELECT 2 FROM DUAL;";
+    assert_eq!(
+        statements(SqlGrammar::Oracle, block),
+        [
+            "DECLARE x NUMBER; BEGIN x := CASE WHEN x > 0 THEN 1 ELSE 2 END; END",
+            "SELECT 2 FROM DUAL"
+        ]
+    );
+}
+
+#[test]
 fn tagged_dollar_quote_with_inner_double_dollar() {
     let text = "DO $body$ BEGIN RAISE NOTICE '$$;'; END $body$;\nSELECT 1;";
     assert_eq!(
@@ -1164,6 +1184,10 @@ const AGREED_CASES: &[(SqlGrammar, &str)] = &[
     (SqlGrammar::ClickHouse, r"SELECT 'a\'; b', `c;d` FROM t; SELECT 2;"),
     (SqlGrammar::DuckDb, "SELECT 'a;b', \"c;d\" FROM t; -- x;\nSELECT 2;"),
     (SqlGrammar::Cql, "SELECT 'x''y;', \"a;b\" FROM t; -- c;\nSELECT 2;"),
+    (
+        SqlGrammar::Oracle,
+        "SELECT 'x''y;', \"a;b\" FROM t; -- c;\nSELECT 2 FROM DUAL;",
+    ),
 ];
 
 fn byte_offset(text: &str, line: u64, column: u64) -> usize {
@@ -1190,7 +1214,7 @@ fn sqlparser_semicolons(grammar: SqlGrammar, text: &str) -> Result<Vec<usize>, T
         SqlGrammar::MsSql => &MsSqlDialect {},
         SqlGrammar::ClickHouse => &ClickHouseDialect {},
         SqlGrammar::DuckDb => &DuckDbDialect {},
-        SqlGrammar::Cql => &GenericDialect {},
+        SqlGrammar::Cql | SqlGrammar::Oracle => &GenericDialect {},
         // Commands and the shell have no SQL tokenizer to agree with, and
         // no agreed case is a Redis or a MongoDB one.
         SqlGrammar::Redis | SqlGrammar::Mongo => return Ok(Vec::new()),

@@ -34,6 +34,7 @@ fn grammar(dialect: &str) -> Option<SqlGrammar> {
         "clickhouse" => Some(SqlGrammar::ClickHouse),
         "duckdb" => Some(SqlGrammar::DuckDb),
         "cql" => Some(SqlGrammar::Cql),
+        "oracle" => Some(SqlGrammar::Oracle),
         _ => None,
     }
 }

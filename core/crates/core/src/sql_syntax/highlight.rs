@@ -140,6 +140,15 @@ mod tests {
     #[test]
     fn reserved_words_count_as_keywords() {
         assert_eq!(kinds("limit", SqlGrammar::Cql), vec![(SyntaxKind::Keyword, "limit")]);
+        assert_eq!(
+            kinds("select rownum from dual", SqlGrammar::Oracle),
+            vec![
+                (SyntaxKind::Keyword, "select"),
+                (SyntaxKind::Keyword, "rownum"),
+                (SyntaxKind::Keyword, "from"),
+                (SyntaxKind::Keyword, "dual"),
+            ]
+        );
     }
 
     #[test]

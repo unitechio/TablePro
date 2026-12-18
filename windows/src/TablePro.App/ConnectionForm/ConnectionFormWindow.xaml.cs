@@ -264,6 +264,12 @@ public sealed partial class ConnectionFormWindow : Window
         PasswordInput.Password = draft.Password;
         PasswordInput.PlaceholderText = draft.IsNew ? string.Empty : Strings.Get("PasswordKeptPlaceholder");
         DatabaseBox.Text = draft.Database;
+        // Oracle's database field is a service name, or a SID behind sid:.
+        DatabaseBox.Header = Strings.Get(engine.Id == "oracle" ? "OracleDatabaseHeader" : "DatabaseBox.Header");
+        DatabaseBox.PlaceholderText = Strings.Get(
+            engine.Id == "oracle" ? "OracleDatabasePlaceholder" : "DatabaseBox.PlaceholderText");
+        // Oracle roles ride on the username: "sys as sysdba".
+        UserBox.PlaceholderText = engine.Id == "oracle" ? Strings.Get("OracleUserPlaceholder") : string.Empty;
         FileBox.Text = draft.IsFileEngine ? draft.Database : string.Empty;
         SshSwitch.IsOn = draft.UseSsh;
         SshHostBox.Text = draft.SshHost;

@@ -1834,7 +1834,7 @@ fn an_engine_without_a_client_or_a_request_of_the_wrong_kind_maps_to_none() {
             Some(CliEngine::MongoDb),
             Some(CliEngine::ClickHouse),
             Some(CliEngine::SqlServer),
-            None,
+            Some(CliEngine::Oracle),
         ]
     );
 }

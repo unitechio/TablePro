@@ -24,6 +24,154 @@ enum TriggerToken {
 
 const ROUTINE_WORDS: [&str; 5] = ["create", "function", "procedure", "or", "replace"];
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PlSqlFrameKind {
+    Block,
+    Unit,
+    Package,
+}
+
+/// One PL/SQL block or unit whose `;` are its own. `begun` turns on at its
+/// `BEGIN`; before that its declarations hold their `;` too. A package
+/// specification's declarations are not units of their own, a package
+/// body's are, and a compound trigger's sections are blocks inside it.
+#[derive(Debug, Clone, Copy)]
+struct PlSqlFrame {
+    kind: PlSqlFrameKind,
+    begun: bool,
+    body: bool,
+    compound: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+struct PlSqlState {
+    frames: Vec<PlSqlFrame>,
+    depth: u32,
+    follows_end: bool,
+    follows_compound: bool,
+    package_just_opened: bool,
+    after_dot: bool,
+    /// The statement's first words, while they can still open a created
+    /// unit: `CREATE OR REPLACE EDITIONABLE PACKAGE BODY` is the longest.
+    opening: Vec<String>,
+}
+
+impl PlSqlState {
+    fn observe(&mut self, kind: ScriptTokenKind, text: &str) {
+        if kind != ScriptTokenKind::Word {
+            self.after_dot = text == ".";
+            return;
+        }
+        let after_dot = std::mem::take(&mut self.after_dot);
+        let follows_end = std::mem::take(&mut self.follows_end);
+        let follows_compound = std::mem::take(&mut self.follows_compound);
+        let package_just_opened = std::mem::take(&mut self.package_just_opened);
+        if after_dot {
+            return;
+        }
+        let word = text.to_ascii_lowercase();
+        if self.frames.is_empty() && self.depth == 0 && self.opening.len() < 6 {
+            self.opening.push(word.clone());
+            if self.open_created_unit() {
+                return;
+            }
+        }
+        match word.as_str() {
+            "declare" if self.opening.len() <= 1 || !self.frames.is_empty() => {
+                self.frames.push(PlSqlFrame {
+                    kind: PlSqlFrameKind::Block,
+                    begun: false,
+                    body: false,
+                    compound: false,
+                });
+            }
+            "begin" if self.opening.len() <= 1 || !self.frames.is_empty() || self.depth > 0 => {
+                match self.frames.last_mut() {
+                    Some(frame) if !frame.begun && !frame.compound => frame.begun = true,
+                    _ => self.depth += 1,
+                }
+            }
+            "procedure" | "function" if self.in_declaration_section() => {
+                self.frames.push(PlSqlFrame {
+                    kind: PlSqlFrameKind::Unit,
+                    begun: false,
+                    body: false,
+                    compound: false,
+                });
+            }
+            "body" if package_just_opened => {
+                if let Some(frame) = self.frames.last_mut() {
+                    frame.body = true;
+                }
+            }
+            "compound" => self.follows_compound = true,
+            "trigger" if follows_compound => {
+                if let Some(frame) = self.frames.last_mut() {
+                    frame.compound = true;
+                }
+            }
+            "case" | "loop" | "if" if !follows_end && (!self.frames.is_empty() || self.depth > 0) => {
+                self.depth += 1;
+            }
+            "end" => {
+                if self.depth > 0 {
+                    self.depth -= 1;
+                } else {
+                    self.frames.pop();
+                }
+                self.follows_end = true;
+            }
+            _ => {}
+        }
+    }
+
+    /// A nested unit is declared before its enclosing unit's `BEGIN`, or
+    /// at a package body's top level. A specification's declarations have
+    /// no body, so they open nothing.
+    fn in_declaration_section(&self) -> bool {
+        match self.frames.last() {
+            Some(frame) if frame.kind == PlSqlFrameKind::Package => frame.body,
+            Some(frame) => !frame.begun,
+            None => false,
+        }
+    }
+
+    /// Whether the opening words now name a created unit, and open it.
+    fn open_created_unit(&mut self) -> bool {
+        let words: Vec<&str> = self.opening.iter().map(String::as_str).collect();
+        let rest = match words.as_slice() {
+            ["create", rest @ ..] => rest,
+            _ => return false,
+        };
+        let rest = match rest {
+            ["or", "replace", rest @ ..] => rest,
+            rest => rest,
+        };
+        let rest = match rest {
+            ["editionable" | "noneditionable", rest @ ..] => rest,
+            rest => rest,
+        };
+        let kind = match rest {
+            ["procedure" | "function" | "trigger"] => PlSqlFrameKind::Unit,
+            ["package"] => PlSqlFrameKind::Package,
+            ["type", "body"] => PlSqlFrameKind::Package,
+            _ => return false,
+        };
+        self.package_just_opened = rest == ["package"];
+        self.frames.push(PlSqlFrame {
+            kind,
+            begun: false,
+            body: rest == ["type", "body"],
+            compound: false,
+        });
+        true
+    }
+
+    fn semicolon_ends_statement(&self) -> bool {
+        self.frames.is_empty() && self.depth == 0
+    }
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct CompoundTracker {
     rule: CompoundRule,
@@ -40,6 +188,7 @@ pub(crate) struct CompoundTracker {
     follows_begin: bool,
     trigger: TriggerState,
     batch: BatchState,
+    plsql: PlSqlState,
 }
 
 /// Where a CQL statement stands with a batch, read as cqlsh's
@@ -95,6 +244,7 @@ impl CompoundTracker {
             follows_begin: false,
             trigger: TriggerState::Start,
             batch: BatchState::default(),
+            plsql: PlSqlState::default(),
         }
     }
 
@@ -112,6 +262,7 @@ impl CompoundTracker {
             },
             CompoundRule::TriggerBody => self.trigger = advance_trigger(self.trigger, classify_trigger(kind, text)),
             CompoundRule::Batch => self.batch.observe(kind, text),
+            CompoundRule::PlSqlBody => self.plsql.observe(kind, text),
         }
     }
 
@@ -123,6 +274,7 @@ impl CompoundTracker {
             }
             CompoundRule::TriggerBody => !matches!(self.trigger, TriggerState::Trigger | TriggerState::Semi),
             CompoundRule::Batch => self.batch.piece_ends(),
+            CompoundRule::PlSqlBody => self.plsql.semicolon_ends_statement(),
         };
         if ends {
             self.reset();
@@ -279,6 +431,55 @@ mod tests {
         assert!(tracker.semicolon_ends_statement(), "cqlsh needs two words before the ;");
         feed(&mut tracker, &["BEGIN", "BATCH", "APPLY", "BATCH"]);
         assert!(tracker.semicolon_ends_statement(), "an empty batch is one statement");
+    }
+
+    #[test]
+    fn a_plsql_block_holds_its_semicolons_until_end() {
+        let mut tracker = CompoundTracker::new(CompoundRule::PlSqlBody, false);
+        feed(&mut tracker, &["DECLARE", "x", "NUMBER"]);
+        assert!(!tracker.semicolon_ends_statement());
+        feed(&mut tracker, &["BEGIN", "x", "IF", "x", "THEN", "x"]);
+        assert!(!tracker.semicolon_ends_statement());
+        feed(&mut tracker, &["END", "IF"]);
+        assert!(!tracker.semicolon_ends_statement());
+        feed(&mut tracker, &["END"]);
+        assert!(tracker.semicolon_ends_statement());
+    }
+
+    #[test]
+    fn a_created_package_holds_its_units_until_its_own_end() {
+        let mut tracker = CompoundTracker::new(CompoundRule::PlSqlBody, false);
+        feed(
+            &mut tracker,
+            &[
+                "CREATE",
+                "OR",
+                "REPLACE",
+                "PACKAGE",
+                "BODY",
+                "p",
+                "AS",
+                "PROCEDURE",
+                "a",
+                "IS",
+                "BEGIN",
+                "x",
+            ],
+        );
+        assert!(!tracker.semicolon_ends_statement());
+        feed(&mut tracker, &["END", "a"]);
+        assert!(!tracker.semicolon_ends_statement(), "the package is still open");
+        feed(&mut tracker, &["END", "p"]);
+        assert!(tracker.semicolon_ends_statement());
+    }
+
+    #[test]
+    fn a_package_specification_declaration_opens_no_unit() {
+        let mut tracker = CompoundTracker::new(CompoundRule::PlSqlBody, false);
+        feed(&mut tracker, &["CREATE", "PACKAGE", "p", "AS", "PROCEDURE", "a"]);
+        assert!(!tracker.semicolon_ends_statement());
+        feed(&mut tracker, &["END", "p"]);
+        assert!(tracker.semicolon_ends_statement());
     }
 
     #[test]

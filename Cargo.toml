@@ -31,6 +31,7 @@ members = [
     "core/crates/drivers/mongodb",
     "core/crates/drivers/mssql",
     "core/crates/drivers/mysql",
+    "core/crates/drivers/oracle",
     "core/crates/drivers/postgres",
     "core/crates/drivers/redis",
     "core/crates/drivers/sqlite",
@@ -57,6 +58,7 @@ tablepro-driver-hana = { path = "core/crates/drivers/hana" }
 tablepro-driver-mongodb = { path = "core/crates/drivers/mongodb" }
 tablepro-driver-mssql = { path = "core/crates/drivers/mssql" }
 tablepro-driver-mysql = { path = "core/crates/drivers/mysql" }
+tablepro-driver-oracle = { path = "core/crates/drivers/oracle" }
 tablepro-driver-postgres = { path = "core/crates/drivers/postgres" }
 tablepro-driver-redis = { path = "core/crates/drivers/redis" }
 tablepro-driver-sqlite = { path = "core/crates/drivers/sqlite" }

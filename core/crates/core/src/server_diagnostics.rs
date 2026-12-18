@@ -45,6 +45,10 @@ pub enum ServerCode {
         code: i32,
         name: Option<String>,
     },
+    /// Oracle's error number, as in `ORA-00942`.
+    Oracle {
+        code: i32,
+    },
 }
 
 impl ServerCode {
@@ -71,6 +75,7 @@ impl fmt::Display for ServerCode {
             Self::Redis { prefix } => f.write_str(prefix),
             Self::Mongo { code, name: Some(name) } => write!(f, "{code} {name}"),
             Self::Mongo { code, name: None } => write!(f, "{code}"),
+            Self::Oracle { code } => write!(f, "ORA-{code:05}"),
         }
     }
 }
@@ -138,6 +143,8 @@ mod tests {
         assert_eq!(ServerCode::ClickHouse { code: 192 }.sqlstate(), None);
         assert_eq!(ServerCode::Cql { code: 0x2200 }.sqlstate(), None);
         assert_eq!(ServerCode::Cql { code: 0x2200 }.to_string(), "0x2200");
+        assert_eq!(ServerCode::Oracle { code: 942 }.to_string(), "ORA-00942");
+        assert_eq!(ServerCode::Oracle { code: 942 }.sqlstate(), None);
         assert_eq!(
             ServerCode::Sqlite {
                 primary: 1,

@@ -20,6 +20,7 @@ ENGINES = {
     "mongodb": "mongodb",
     "mssql": "mssql",
     "mysql": "mysql",
+    "oracle": "oracle",
     "postgres": "postgresql",
     "redis": "redis",
     "sqlite": "sqlite",

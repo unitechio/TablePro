@@ -23,6 +23,7 @@ pub(crate) fn registry() -> DriverRegistry {
     registry.register(Arc::new(tablepro_driver_mongodb::MongoDriver));
     registry.register(Arc::new(tablepro_driver_mssql::MssqlDriver));
     registry.register(Arc::new(tablepro_driver_mysql::MysqlDriver));
+    registry.register(Arc::new(tablepro_driver_oracle::OracleDriver));
     registry.register(Arc::new(tablepro_driver_postgres::PgDriver));
     registry.register(Arc::new(tablepro_driver_redis::RedisDriver));
     registry.register(Arc::new(tablepro_driver_sqlite::SqliteDriver));
@@ -140,7 +141,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_ten_engines_of_the_first_windows_release_are_linked_in() {
+    fn the_eleven_engines_of_the_first_windows_release_are_linked_in() {
         let registry = registry();
         let mut ids: Vec<&str> = registry.iter().map(|driver| driver.id()).collect();
         ids.sort_unstable();
@@ -155,6 +156,7 @@ mod tests {
                 "mongodb",
                 "mssql",
                 "mysql",
+                "oracle",
                 "postgres",
                 "redis",
                 "sqlite"
@@ -172,7 +174,7 @@ mod tests {
                 .map(|driver| DriverInfo::of(driver.as_ref()).category)
         };
 
-        for id in ["hana", "mssql", "mysql", "postgres", "sqlite"] {
+        for id in ["hana", "mssql", "mysql", "oracle", "postgres", "sqlite"] {
             assert_eq!(category(id), Some(EngineCategoryTag::Relational), "{id}");
         }
         assert_eq!(category("mongodb"), Some(EngineCategoryTag::Document));
@@ -212,6 +214,7 @@ mod tests {
             ("mongodb", TlsModeTag::Disable),
             ("mssql", TlsModeTag::VerifyFull),
             ("mysql", TlsModeTag::Prefer),
+            ("oracle", TlsModeTag::Disable),
             ("postgres", TlsModeTag::Prefer),
             ("redis", TlsModeTag::Disable),
             ("sqlite", TlsModeTag::Disable),
