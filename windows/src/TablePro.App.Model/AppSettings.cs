@@ -49,7 +49,7 @@ public sealed record AppSettings
     // macOS caps the NULL text at 20 characters.
     public const int NullDisplayMaxLength = 20;
 
-    public const double DefaultGridFontSize = 14;
+    public const double DefaultGridFontSize = 13;
 
     public const int DefaultHistoryRetentionDays = 90;
 
@@ -84,7 +84,7 @@ public sealed record AppSettings
 
     public bool ReopenSession { get; set; } = true;
 
-    public double EditorFontSize { get; set; } = 14;
+    public double EditorFontSize { get; set; } = 13;
 
     // Null keeps the editor's own monospaced family.
     public string? EditorFontFamily { get; set; }
@@ -112,10 +112,10 @@ public sealed record AppSettings
     // (docs/decisions/0048-terminal-tabs.md).
     public bool TerminalEnabled { get; set; }
 
-    // A color scheme's id; null keeps the editor's default colors.
+    // A color scheme's id; null keeps the editor's default colors. Dark starts on the DataGrip Dark scheme.
     public string? EditorLightScheme { get; set; }
 
-    public string? EditorDarkScheme { get; set; }
+    public string? EditorDarkScheme { get; set; } = "tablepro.datagrip-dark";
 
     // Null keeps the grid's own family.
     public string? GridFontFamily { get; set; }

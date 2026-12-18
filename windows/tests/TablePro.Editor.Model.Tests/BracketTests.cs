@@ -50,7 +50,7 @@ public sealed class BracketTests
     [Fact]
     public void EverySchemeHasAnIdANameAndOpaqueText()
     {
-        Assert.Equal(14, ColorSchemes.All.Count);
+        Assert.Equal(15, ColorSchemes.All.Count);
         Assert.Equal(ColorSchemes.All.Count, ColorSchemes.All.Select(scheme => scheme.Id).Distinct().Count());
         Assert.All(ColorSchemes.All, scheme =>
         {
@@ -58,6 +58,7 @@ public sealed class BracketTests
             Assert.Equal(0xFFu, scheme.Text >> 24);
             Assert.Equal(0xFFu, scheme.Background >> 24);
         });
+        Assert.Equal("DataGrip Dark", ColorSchemes.Find("tablepro.datagrip-dark")?.Name);
         Assert.Equal("Dracula", ColorSchemes.Find("tablepro.dracula")?.Name);
         Assert.True(ColorSchemes.Find("tablepro.dracula")?.IsDark);
         Assert.Null(ColorSchemes.Find("tablepro.missing"));

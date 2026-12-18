@@ -187,7 +187,7 @@ public sealed class StoreTests : IDisposable
 
         Assert.Null(fresh.EditorFontFamily);
         Assert.Null(fresh.GridFontFamily);
-        Assert.Equal(14, fresh.GridFontSize);
+        Assert.Equal(13, fresh.GridFontSize);
         Assert.Equal("NULL", fresh.NullDisplay);
         Assert.Equal(90, fresh.HistoryRetentionDays);
         Assert.Equal(10_000, fresh.HistoryMaxEntries);
@@ -335,7 +335,7 @@ public sealed class StoreTests : IDisposable
             Assert.True(fresh.CodeFolding);
             Assert.False(fresh.VimMode);
             Assert.Null(fresh.EditorLightScheme);
-            Assert.Null(fresh.EditorDarkScheme);
+            Assert.Equal("tablepro.datagrip-dark", fresh.EditorDarkScheme);
         }
 
         Assert.Equal(saved, store.Load());

@@ -1,0 +1,57 @@
+{
+  "appearance": "dark",
+  "author": "TablePro contributors",
+  "dataGrid": {
+    "alternateRow": "#232529",
+    "background": "#1E1F22",
+    "binary": "#C77DBB",
+    "boolFalse": "#F75464",
+    "boolTrue": "#6AAB73",
+    "dateTime": "#56A8F5",
+    "deleted": "#F7546426",
+    "deletedText": "#F7546480",
+    "enum": "#C77DBB",
+    "focusBorder": "#3574F0",
+    "gridLine": "#393B40",
+    "headerBackground": "#2B2D30",
+    "headerText": "#BCBEC4",
+    "inactiveSelection": "#2E436E",
+    "inserted": "#6AAB7326",
+    "json": "#D5B778",
+    "modified": "#D5B77826",
+    "nullValue": "#7A7E85",
+    "number": "#2AACB8",
+    "rowNumber": "#6F737A",
+    "selection": "#214283",
+    "selectionText": "#DFE1E5",
+    "string": "#6AAB73",
+    "text": "#BCBEC4",
+    "uuid": "#56A8F5"
+  },
+  "editor": {
+    "background": "#1E1F22",
+    "currentLine": "#26282E",
+    "currentStatement": "#BCBEC40C",
+    "cursor": "#BCBEC4",
+    "invisibles": "#FFFFFF1D",
+    "lineNumber": "#6F737A",
+    "selection": "#214283",
+    "syntax": {
+      "comment": "#7A7E85",
+      "function": "#56A8F5",
+      "keyword": "#CF8E6D",
+      "null": "#CF8E6D",
+      "number": "#2AACB8",
+      "operator": "#BCBEC4",
+      "string": "#6AAB73",
+      "type": "#BCBEC4"
+    },
+    "text": "#BCBEC4"
+  },
+  "id": "tablepro.datagrip-dark",
+  "name": "DataGrip Dark",
+  "schema": 4,
+  "window": {
+    "background": "#1E1F22"
+  }
+}
