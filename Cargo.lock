@@ -8006,6 +8006,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "tablepro-driver-oracle"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "tablepro-core",
+ "tablepro-process",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "tablepro-driver-postgres"
 version = "0.0.0"
 dependencies = [
@@ -8098,6 +8114,7 @@ dependencies = [
  "tablepro-driver-mongodb",
  "tablepro-driver-mssql",
  "tablepro-driver-mysql",
+ "tablepro-driver-oracle",
  "tablepro-driver-postgres",
  "tablepro-driver-redis",
  "tablepro-driver-sqlite",
