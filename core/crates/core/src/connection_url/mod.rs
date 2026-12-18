@@ -110,6 +110,13 @@ impl Engine {
 
 pub fn parse(text: &str) -> Result<ConnectionUrl, ConnectionUrlError> {
     let text = text.trim();
+    // Oracle's thin grammar puts the driver type where a scheme's
+    // authority would go, so it is read on its own below. The OCI and
+    // OCI8 types name a client library the driver does not load, and
+    // fall through to the refusal their shape earns.
+    if let Some(thin) = strip_prefix_ignoring_case(text, "jdbc:oracle:thin:") {
+        return oracle_thin_url(thin);
+    }
     let jdbc = strip_prefix_ignoring_case(text, "jdbc:");
     let (scheme, rest) = split_scheme(jdbc.unwrap_or(text))?;
     let engine = Engine::from_scheme(&scheme).ok_or(ConnectionUrlError::UnknownScheme { scheme })?;
@@ -690,6 +697,146 @@ fn decode(text: &str) -> Result<String, ConnectionUrlError> {
         .decode_utf8()
         .map(|decoded| decoded.into_owned())
         .map_err(|_| ConnectionUrlError::Invalid)
+}
+
+// `jdbc:oracle:thin:` and what follows it: `[user[/password]@]@host:port:SID`,
+// `@//host:port/service` and `@host:port/service`, the forms DataGrip and
+// Oracle's own clients write. The parts are spelled back as an `oracle://`
+// authority with every literal escaped, so the query, the TLS hints and the
+// unread parameters are read by the one path an Oracle URL already takes. A
+// TNS descriptor or alias is not read: it names a `tnsnames.ora` entry or a
+// descriptor this parser has no setting for.
+fn oracle_thin_url(rest: &str) -> Result<ConnectionUrl, ConnectionUrlError> {
+    // The last `@` ends the login, so a password may hold `@` and `/` as
+    // typed; the address after it holds neither.
+    let (login, address) = match rest.strip_prefix('@') {
+        Some(address) => (None, address),
+        None => {
+            let (login, address) = rest.rsplit_once('@').ok_or(ConnectionUrlError::Invalid)?;
+            (Some(login), address)
+        }
+    };
+    let (address, query) = address.split_once('?').unwrap_or((address, ""));
+    let (host, port, database) = oracle_thin_address(address)?;
+    let mut authority = String::new();
+    if let Some(login) = login {
+        let (user, password) = match login.split_once('/') {
+            Some((user, password)) => (user, Some(password)),
+            None => (login, None),
+        };
+        authority.push_str(&percent_encoded(user));
+        if let Some(password) = password {
+            authority.push(':');
+            authority.push_str(&percent_encoded(password));
+        }
+        authority.push('@');
+    }
+    authority.push_str(&host);
+    if let Some(port) = port {
+        authority.push_str(&format!(":{port}"));
+    }
+    authority.push('/');
+    authority.push_str(&database);
+    if !query.is_empty() {
+        authority.push('?');
+        // A `#` in a property value is the value's, where a URL's would
+        // start the fragment and drop the rest.
+        authority.push_str(&query.replace('#', "%23"));
+    }
+    network_url(Engine::Oracle, &authority, false)
+}
+
+// The host as an authority spells it, the port, and the database as a path
+// spells it: a service name, or a SID behind `sid:`.
+fn oracle_thin_address(address: &str) -> Result<(String, Option<u16>, String), ConnectionUrlError> {
+    if address.starts_with('(') {
+        // A TNS descriptor, `(DESCRIPTION=...)`.
+        return Err(ConnectionUrlError::Invalid);
+    }
+    // `//host:port/service` and `host:port/service` name a service; the
+    // port may be left out of either.
+    let service_form = match address.strip_prefix("//") {
+        Some(rest) => Some(rest),
+        None if address.contains('/') => Some(address),
+        None => None,
+    };
+    if let Some(rest) = service_form {
+        let (authority, service) = rest.split_once('/').unwrap_or((rest, ""));
+        let host_port = host_port(authority)?;
+        return Ok((authority_host(&host_port.host)?, host_port.port, percent_encoded(service)));
+    }
+    // `host:port:SID`, with the port or the SID left out. A bracketed
+    // IPv6 host keeps its colons inside the brackets.
+    let (host, segments): (&str, Vec<&str>) = match address.strip_prefix('[') {
+        Some(bracketed) => {
+            let (host, after) = bracketed.split_once(']').ok_or(ConnectionUrlError::Invalid)?;
+            let segments = match after {
+                "" => Vec::new(),
+                _ => after
+                    .strip_prefix(':')
+                    .ok_or(ConnectionUrlError::Invalid)?
+                    .split(':')
+                    .collect(),
+            };
+            (host, segments)
+        }
+        None => {
+            let mut parts = address.split(':');
+            let host = parts.next().unwrap_or("");
+            (host, parts.collect())
+        }
+    };
+    let (port, database) = match segments.as_slice() {
+        [] => (None, String::new()),
+        [only] if is_port_text(only) => (Some(parse_port(only)?), String::new()),
+        [sid] => (None, sid_database(sid)?),
+        [port, sid] => (Some(parse_port(port)?), sid_database(sid)?),
+        _ => return Err(ConnectionUrlError::Invalid),
+    };
+    let host = match host.contains(':') {
+        true => format!("[{host}]"),
+        false => authority_host(host.trim())?,
+    };
+    Ok((host, port, database))
+}
+
+fn sid_database(sid: &str) -> Result<String, ConnectionUrlError> {
+    let sid = sid.trim();
+    if sid.is_empty() {
+        return Err(ConnectionUrlError::Invalid);
+    }
+    Ok(format!("sid:{}", percent_encoded(sid)))
+}
+
+// A host as an authority spells it. Several hosts are a RAC address list,
+// which no setting here holds, so the comma is refused rather than escaped
+// into one host's name.
+fn authority_host(host: &str) -> Result<String, ConnectionUrlError> {
+    if host.contains(',') {
+        return Err(ConnectionUrlError::SeveralHosts);
+    }
+    Ok(match host.contains(':') {
+        true => format!("[{host}]"),
+        false => percent_encoded(host),
+    })
+}
+
+fn is_port_text(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+// Every byte outside the unreserved set escaped, so a literal part of a
+// thin URL reads back as itself through the URL path.
+fn percent_encoded(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
 }
 
 fn strip_prefix_ignoring_case<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {

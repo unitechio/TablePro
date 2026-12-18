@@ -539,6 +539,72 @@ fn an_oracle_url_names_a_service_or_a_sid() {
 }
 
 #[test]
+fn an_oracle_jdbc_thin_url_names_a_sid_or_a_service() {
+    let sid = read("jdbc:oracle:thin:@localhost:1521:XE");
+    assert_eq!(sid.driver_id, "oracle");
+    assert_eq!(sid.host, "localhost");
+    assert_eq!(sid.port, Some(1521));
+    assert_eq!(sid.username, "");
+    assert_eq!(password(&sid), None);
+    assert_eq!(sid.database, "sid:XE");
+
+    let service = read("jdbc:oracle:thin:@//db.example.com:1521/ORCLPDB1");
+    assert_eq!(
+        (service.host.as_str(), service.port, service.database.as_str()),
+        ("db.example.com", Some(1521), "ORCLPDB1")
+    );
+    let bare_service = read("jdbc:oracle:thin:@db.example.com:1521/ORCLPDB1");
+    assert_eq!(bare_service.database, "ORCLPDB1");
+    assert_eq!(read("jdbc:oracle:thin:@//db.example.com/ORCLPDB1").port, None);
+    assert_eq!(read("jdbc:oracle:thin:@db.example.com:XE").database, "sid:XE");
+    assert_eq!(read("jdbc:oracle:thin:@db.example.com:XE").port, None);
+    assert_eq!(read("JDBC:ORACLE:THIN:@localhost:1521:XE").database, "sid:XE");
+
+    let login = read("jdbc:oracle:thin:scott/tiger@db.example.com:1521:XE");
+    assert_eq!(
+        (login.username.as_str(), password(&login), login.database.as_str()),
+        ("scott", Some("tiger"), "sid:XE")
+    );
+    let service_login = read("jdbc:oracle:thin:scott/tiger@//db.example.com:1521/ORCLPDB1");
+    assert_eq!(service_login.database, "ORCLPDB1");
+    // A password holds `@` and `/` as typed; the last `@` ends the login.
+    let typed = read("jdbc:oracle:thin:scott/p@ss/word@db.example.com:1521/ORCLPDB1");
+    assert_eq!(password(&typed), Some("p@ss/word"));
+    assert_eq!(typed.host, "db.example.com");
+    assert_eq!(read("jdbc:oracle:thin:sys as sysdba/tiger@localhost:1521:XE").username, "sys as sysdba");
+
+    let ipv6 = read("jdbc:oracle:thin:@[::1]:1521:XE");
+    assert_eq!((ipv6.host.as_str(), ipv6.port, ipv6.database.as_str()), ("::1", Some(1521), "sid:XE"));
+    assert_eq!(read("jdbc:oracle:thin:@//[::1]:1521/ORCLPDB1").host, "::1");
+
+    // Parameters read as an Oracle URL's do, the unread ones reported.
+    assert_eq!(read("jdbc:oracle:thin:@db.example.com?sid=XE").database, "sid:XE");
+    assert_eq!(
+        read("jdbc:oracle:thin:@//db.example.com:1521/ORCLPDB1?oracle.net.CONNECT_TIMEOUT=5000").unread,
+        ["oracle.net.connect_timeout"]
+    );
+
+    for (url, code) in [
+        // The OCI types name a client library the driver does not load.
+        ("jdbc:oracle:oci:@db.example.com:1521:XE", "url.invalid"),
+        ("jdbc:oracle:oci8:@db.example.com:1521:XE", "url.invalid"),
+        // A TNS descriptor is not read.
+        (
+            "jdbc:oracle:thin:@(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=db.example.com)(PORT=1521))(CONNECT_DATA=(SID=XE)))",
+            "url.invalid",
+        ),
+        ("jdbc:oracle:thin:db.example.com:1521:XE", "url.invalid"),
+        ("jdbc:oracle:thin:@db.example.com:1521:", "url.invalid"),
+        ("jdbc:oracle:thin:@db.example.com:http:XE", "url.invalid_port"),
+        ("jdbc:oracle:thin:@//db.example.com:http/ORCLPDB1", "url.invalid_port"),
+        ("jdbc:oracle:thin:@db1,db2:1521:XE", "url.several_hosts"),
+        ("jdbc:oracle:thin:@:1521:XE", "url.no_host"),
+    ] {
+        assert_eq!(refused(url).code(), code, "{url}");
+    }
+}
+
+#[test]
 fn a_file_url_keeps_a_windows_drive_and_a_unix_path() {
     assert_eq!(read("sqlite:///C:/data/app.db").database, "C:/data/app.db");
     assert_eq!(read("sqlite:///home/ada/app.db").database, "/home/ada/app.db");

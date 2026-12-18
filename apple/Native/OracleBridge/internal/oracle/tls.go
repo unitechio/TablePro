@@ -38,7 +38,9 @@ func buildTLSConfig(config connectionConfig, host string) (*tls.Config, *bridgeE
 	if err != nil {
 		return nil, configurationError("caCertificate")
 	}
-	settings := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
+	// Through an SSH relay the dialled host is loopback, so the name
+	// sent and checked is the server's own, never the relay's.
+	settings := &tls.Config{ServerName: verifiedIdentity(config, host), MinVersion: tls.VersionTLS12}
 	if config.hasClientCertificate() {
 		certificate, err := tls.LoadX509KeyPair(config.ClientCertificatePath, config.ClientKeyPath)
 		if err != nil {

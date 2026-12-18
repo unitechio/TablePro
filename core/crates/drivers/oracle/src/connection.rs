@@ -26,6 +26,7 @@ use crate::catalog;
 use crate::dialect::{OracleDialect, quote};
 use crate::editor::{OracleEditorSession, strip_terminator};
 use crate::protocol::{ConnectConfig, Envelope, OracleClient, decode_cell, encode_parameter, encode_value};
+use crate::relay::Relay;
 use crate::types::result_column;
 
 const CATALOG_ROW_CAP: u64 = 1_000_000;
@@ -34,6 +35,10 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 pub(crate) struct OracleConnection {
     client: Arc<Mutex<OracleClient>>,
     config: ConnectConfig,
+    // The SSH relay every helper client of this connection dials, where
+    // the route needs one. Editor sessions hold a clone, so it lives
+    // until the last of them goes; `close` stops it outright.
+    relay: Option<Arc<Relay>>,
     server: ServerInfo,
     dialect: Arc<OracleDialect>,
     link: LinkWatch,
@@ -46,6 +51,7 @@ impl OracleConnection {
     pub(crate) fn new(
         client: OracleClient,
         config: ConnectConfig,
+        relay: Option<Arc<Relay>>,
         server: ServerInfo,
         settings: WorkspaceSettings,
     ) -> Self {
@@ -58,6 +64,7 @@ impl OracleConnection {
         Self {
             client: Arc::new(Mutex::new(client)),
             config,
+            relay,
             server,
             dialect,
             link: LinkWatch::new(),
@@ -78,6 +85,22 @@ impl OracleConnection {
             });
         }
         Ok(())
+    }
+
+    /// A helper client of its own, over the same relay the workspace
+    /// session dialled. A failure the transport recorded while it
+    /// logged in is the one reported, not the closed connection the
+    /// helper saw.
+    async fn connect_client(&self) -> Result<OracleClient, DriverError> {
+        if let Some(relay) = &self.relay {
+            let _ = relay.take_failure();
+        }
+        OracleClient::connect(self.config.clone())
+            .await
+            .map_err(|error| match &self.relay {
+                Some(relay) => relay.explain(error),
+                None => error,
+            })
     }
 
     fn schema_of(&self, table: &TableRef) -> String {
@@ -292,7 +315,7 @@ impl Connection for OracleConnection {
                 result
             }
             Err(_) => {
-                let mut client = OracleClient::connect(self.config.clone()).await?;
+                let mut client = self.connect_client().await?;
                 let result = client.ping(call_timeout(&options), options.cancel()).await;
                 client.close().await;
                 result
@@ -610,7 +633,7 @@ impl Connection for OracleConnection {
         };
         // An export can take minutes, so it runs on a session of its
         // own, held read-only for its whole length.
-        let mut client = OracleClient::connect(self.config.clone()).await?;
+        let mut client = self.connect_client().await?;
         let mut sink = sink;
         let outcome = async {
             client
@@ -670,7 +693,7 @@ impl Connection for OracleConnection {
         let client = tokio::select! {
             biased;
             () = cancel.cancelled() => return Err(DriverError::Cancelled),
-            client = OracleClient::connect(self.config.clone()) => client?,
+            client = self.connect_client() => client?,
         };
         let mut client = client;
         let mut current_schema = if client.current_schema.is_empty() {
@@ -685,6 +708,7 @@ impl Connection for OracleConnection {
         }
         Ok(Arc::new(OracleEditorSession::new(
             client,
+            self.relay.clone(),
             self.settings.read_only,
             options.statement_timeout,
             current_schema,
@@ -695,6 +719,11 @@ impl Connection for OracleConnection {
         self.closed.store(true, Ordering::SeqCst);
         if let Ok(mut client) = tokio::time::timeout(Duration::from_secs(5), self.client.lock()).await {
             client.close().await;
+        }
+        // The relay goes with the connection: its port stops taking
+        // helper clients, and the streams it carries close.
+        if let Some(relay) = &self.relay {
+            relay.stop();
         }
         Ok(())
     }

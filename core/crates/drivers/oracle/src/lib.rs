@@ -2,7 +2,9 @@
 //! the pure-Go go-ora client, one session for the workspace and one
 //! per editor tab. The database field of a connection is the service
 //! name; a `sid:` prefix makes it a SID instead, and a username
-//! ending in `as sysdba` or `as sysoper` asks for that privilege.
+//! ending in `as sysdba` or `as sysoper` asks for that privilege. An
+//! SSH forward reaches the helper through a loopback relay, since the
+//! helper dials TCP itself.
 
 mod catalog;
 mod connection;
@@ -11,6 +13,7 @@ mod dialect;
 mod dump;
 mod editor;
 mod protocol;
+mod relay;
 mod types;
 
 use std::sync::Arc;
@@ -23,13 +26,14 @@ use tablepro_core::plan::{ExplainPlanFormat, ExplainVariant};
 use tablepro_core::{
     AuthMode, CommitResolutionSupport, ConfigError, ConnectOptions, ConnectTarget, Connection, Credentials, DataModel,
     DatabaseDriver, DriverCapabilities, DriverError, EndpointKind, EstimateQuality, ReadOnlyEnforcement,
-    ScriptExecution, ServerInfo, ServerNameOverride, StatementStop, TlsCapabilities, TlsMode, TransportRoute,
-    UnsupportedFeature, WriteAtomicity,
+    ScriptExecution, ServerInfo, ServerNameOverride, StatementStop, TlsCapabilities, TlsMode, Transport,
+    TransportClass, TransportRoute, UnsupportedFeature, WriteAtomicity,
 };
 use tokio_util::sync::CancellationToken;
 
 use connection::OracleConnection;
 use protocol::{ConnectConfig, OracleClient};
+use relay::Relay;
 
 pub use dialect::OracleDialect;
 
@@ -119,11 +123,24 @@ impl DatabaseDriver for OracleDriver {
         target
             .options
             .validate(&CAPABILITIES, target.transport.kind().class())?;
-        // The helper dials the listener itself, so a route that is not
-        // a plain TCP endpoint, such as an SSH forward's socket, cannot
-        // be honoured rather than bypassed.
-        let TransportRoute::Tcp(endpoint) = target.transport.route() else {
-            return Err(DriverError::Config(ConfigError::NetworkOptionUnsupported));
+        // The helper dials a TCP address itself. A plain endpoint is
+        // dialled as it stands; an SSH forward, in-process on Windows
+        // or a socket the system OpenSSH client listens on, is carried
+        // by a loopback relay the helper dials instead, kept for the
+        // connection's whole life so every later helper client shares
+        // it. A local socket server is not an Oracle endpoint, and is
+        // refused rather than bypassed.
+        let (host, port, relay) = match target.transport.route() {
+            TransportRoute::Tcp(endpoint) => (endpoint.host().to_owned(), endpoint.port(), None),
+            TransportRoute::InProcess => relayed(&target.transport)?,
+            TransportRoute::UnixSocket(_)
+                if target.transport.kind().class() == TransportClass::SshForward =>
+            {
+                relayed(&target.transport)?
+            }
+            TransportRoute::UnixSocket(_) => {
+                return Err(DriverError::Config(ConfigError::NetworkOptionUnsupported));
+            }
         };
         let Credentials::Password {
             ref username,
@@ -135,8 +152,8 @@ impl DatabaseDriver for OracleDriver {
         let parsed = parse_connect_fields(target.database.as_deref(), username)?;
         let identity = target.tls.client_identity.as_ref();
         let config = ConnectConfig {
-            host: endpoint.host().to_owned(),
-            port: endpoint.port(),
+            host,
+            port,
             username: parsed.username.clone(),
             password: password.expose_secret().to_owned(),
             service_name: parsed.service_name,
@@ -153,6 +170,8 @@ impl DatabaseDriver for OracleDriver {
                 TlsMode::VerifyCa | TlsMode::VerifyFull | TlsMode::Strict => "verifyIdentity",
             }
             .to_owned(),
+            // Through the relay the dialled address is loopback, so the
+            // name TLS sends and checks stays the service's own.
             tls_server_name: target.tls_server_name().to_owned(),
             ca_certificate_path: target
                 .tls
@@ -168,7 +187,15 @@ impl DatabaseDriver for OracleDriver {
         let mut client = tokio::select! {
             biased;
             () = cancel.cancelled() => return Err(DriverError::Cancelled),
-            result = OracleClient::connect(config.clone()) => result?,
+            result = OracleClient::connect(config.clone()) => match result {
+                Ok(client) => client,
+                Err(error) => {
+                    return Err(match &relay {
+                        Some(relay) => relay.explain(error),
+                        None => error,
+                    });
+                }
+            },
         };
         // A statement waiting on a lock fails as a lock, not as the
         // statement timeout that would otherwise report it.
@@ -183,10 +210,18 @@ impl DatabaseDriver for OracleDriver {
         Ok(Arc::new(OracleConnection::new(
             client,
             config,
+            relay,
             server,
             options.workspace_settings,
         )))
     }
+}
+
+/// The loopback address the helper dials in place of a forward, and
+/// the relay that carries it over the transport.
+fn relayed(transport: &Arc<dyn Transport>) -> Result<(String, u16, Option<Arc<Relay>>), DriverError> {
+    let relay = Arc::new(Relay::start(transport.clone())?);
+    Ok(("127.0.0.1".to_owned(), relay.port(), Some(relay)))
 }
 
 /// The service or SID, the role, and the bare username, read from the

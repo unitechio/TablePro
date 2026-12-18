@@ -14,6 +14,7 @@ use tokio::sync::Mutex;
 use crate::connection::{decode_rows, result_columns, send_notices};
 use crate::dialect::{GRAMMAR, quote};
 use crate::protocol::{Envelope, OracleClient};
+use crate::relay::Relay;
 
 const TXN_IDLE: u8 = 0;
 const TXN_OPEN: u8 = 1;
@@ -22,6 +23,10 @@ const TXN_UNKNOWN: u8 = 2;
 pub(crate) struct OracleEditorSession {
     id: EditorSessionId,
     client: Arc<Mutex<OracleClient>>,
+    // Held so the SSH relay this session's helper dialled outlives the
+    // connection object where that goes first; the connection's own
+    // close stops it either way.
+    _relay: Option<Arc<Relay>>,
     status: Arc<EditorSessionStatus>,
     read_only: bool,
     statement_timeout: Option<Duration>,
@@ -32,6 +37,7 @@ pub(crate) struct OracleEditorSession {
 impl OracleEditorSession {
     pub(crate) fn new(
         client: OracleClient,
+        relay: Option<Arc<Relay>>,
         read_only: bool,
         statement_timeout: Option<Duration>,
         current_schema: String,
@@ -39,6 +45,7 @@ impl OracleEditorSession {
         Self {
             id: EditorSessionId::new(),
             client: Arc::new(Mutex::new(client)),
+            _relay: relay,
             status: Arc::new(EditorSessionStatus::new()),
             read_only,
             statement_timeout,

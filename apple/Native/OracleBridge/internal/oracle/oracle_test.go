@@ -396,6 +396,15 @@ func TestTLSModesBuildExpectedConfig(t *testing.T) {
 	if failure != nil || config == nil || !config.InsecureSkipVerify {
 		t.Fatalf("required TLS built %+v (%v)", config, failure)
 	}
+	// Through an SSH relay the dialled host is loopback; the name TLS
+	// sends stays the server's own.
+	relayed := base
+	relayed.Host = "127.0.0.1"
+	relayed.TLSServerName = "db.example"
+	config, failure = buildTLSConfig(relayed, relayed.hostName())
+	if failure != nil || config == nil || config.ServerName != "db.example" {
+		t.Fatalf("relayed TLS built %+v (%v)", config, failure)
+	}
 	base.TLSMode = tlsModeVerifyIdentity
 	base.CACertificatePath = "/nonexistent/ca.pem"
 	if _, failure := buildTLSConfig(base, base.hostName()); failure == nil || failure.Kind != kindConfiguration {

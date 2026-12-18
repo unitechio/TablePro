@@ -8016,6 +8016,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tablepro-core",
+ "tablepro-net",
  "tablepro-process",
  "tokio",
  "tokio-util",
