@@ -64894,7 +64894,8 @@ internal enum SqlGrammarTag: int {
     DuckDb,
     Cql,
     Redis,
-    Mongo
+    Mongo,
+    Oracle
 }
 
 class FfiConverterTypeSqlGrammarTag: FfiConverterRustBuffer<SqlGrammarTag> {
@@ -64912,6 +64913,7 @@ class FfiConverterTypeSqlGrammarTag: FfiConverterRustBuffer<SqlGrammarTag> {
             case 7: return SqlGrammarTag.Cql;
             case 8: return SqlGrammarTag.Redis;
             case 9: return SqlGrammarTag.Mongo;
+            case 10: return SqlGrammarTag.Oracle;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSqlGrammarTag.Read()", value));
         }
     }
@@ -64931,6 +64933,7 @@ class FfiConverterTypeSqlGrammarTag: FfiConverterRustBuffer<SqlGrammarTag> {
             case SqlGrammarTag.Cql: stream.WriteInt(7); break;
             case SqlGrammarTag.Redis: stream.WriteInt(8); break;
             case SqlGrammarTag.Mongo: stream.WriteInt(9); break;
+            case SqlGrammarTag.Oracle: stream.WriteInt(10); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSqlGrammarTag.Write()", value));
         }
     }
