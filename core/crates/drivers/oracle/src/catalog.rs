@@ -1,6 +1,6 @@
 //! Catalogue reads against the ALL_* views, and the rows they return
 //! read into core types. Every value travels as a `:1` bind; a bind
-//! number is never reused in one statement, because the helper binds
+//! number is never reused in one statement, because the client binds
 //! by position.
 
 use tablepro_core::column::{ColumnDefault, ColumnInfo, SqlExpression};

@@ -110,6 +110,11 @@ tiberius = { version = "0.13", default-features = false, features = ["tds80", "r
 # The driver hands redis-rs a stream it opened and wrapped in TLS itself, so
 # none of the crate's TLS features is on: rustls stays on aws-lc-rs.
 redis = { version = "1.7", default-features = false, features = ["aio", "tokio-comp"] }
+# Oracle's own thin client, still in beta and pinned to the exact beta
+# the driver was written against: the API may change between betas,
+# and it speaks to Oracle Database 12 and later only. No Instant
+# Client is needed. Its rustls is the workspace rustls on aws-lc-rs.
+oracledb = "=26.0.0-beta.6"
 # rustls on aws-lc-rs, bson 3 and the resolver a DNS seed list needs. The
 # crate's TLS fills its roots from webpki-roots unless a CA file is given,
 # so the driver always gives it one: the system store, plus the user's CA.

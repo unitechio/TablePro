@@ -23,7 +23,7 @@ const TXN_UNKNOWN: u8 = 2;
 pub(crate) struct OracleEditorSession {
     id: EditorSessionId,
     client: Arc<Mutex<OracleClient>>,
-    // Held so the SSH relay this session's helper dialled outlives the
+    // Held so the SSH relay this session dialled outlives the
     // connection object where that goes first; the connection's own
     // close stops it either way.
     _relay: Option<Arc<Relay>>,

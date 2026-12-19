@@ -88,7 +88,7 @@ impl SqlDialect for OracleDialect {
             }
         }
         let sql = match &param_type {
-            // The helper binds text, so a date or timestamp names its
+            // The client binds text, so a date or timestamp names its
             // format rather than depending on the session's NLS settings.
             ParamType::Date => format!("TO_DATE({marker}, 'YYYY-MM-DD')"),
             ParamType::Timestamp => format!("TO_TIMESTAMP({marker}, 'YYYY-MM-DD HH24:MI:SS.FF')"),

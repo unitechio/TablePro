@@ -1,14 +1,13 @@
-//! A loopback listener that carries each helper process's connection
-//! over the target's transport.
+//! A loopback listener that carries each session's connection over
+//! the target's transport.
 //!
-//! The helper dials a TCP address itself and takes no stream, so it
-//! cannot reach a route only `Transport::open` reaches, such as an SSH
-//! forward. It dials this listener instead, and every connection it
-//! opens becomes a stream from `Transport::open`. Only this user's
-//! processes are carried: the helper is a child process, not this one,
-//! so the owner check the in-process relays use, which on Windows names
-//! this process alone, would refuse it. Where no owner can be named,
-//! as on macOS, the relay carries no one and the login fails closed.
+//! The thin client dials a TCP address itself and takes no stream,
+//! so it cannot reach a route only `Transport::open` reaches, such
+//! as an SSH forward. It dials this listener instead, and every
+//! connection it opens becomes a stream from `Transport::open`.
+//! Only this user's processes are carried. Where no owner can be
+//! named, as on macOS, the relay carries no one and the login fails
+//! closed.
 
 use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -18,7 +17,7 @@ use tablepro_net::ClientRelay;
 use tokio_util::sync::CancellationToken;
 
 /// The listener and its connections, all closed when it drops or is
-/// stopped. One relay serves every helper client of a connection: the
+/// stopped. One relay serves every session of a connection: the
 /// workspace session, each editor tab and each streamed read dial the
 /// same port, and each dial opens its own stream over the transport.
 #[derive(Debug)]
@@ -48,7 +47,7 @@ impl Relay {
     }
 
     /// Why the transport last failed to open a stream, which says more
-    /// than the closed connection the helper saw.
+    /// than the closed connection the client saw.
     pub(crate) fn take_failure(&self) -> Option<TransportError> {
         self.failure.lock().unwrap_or_else(PoisonError::into_inner).take()
     }
@@ -59,8 +58,8 @@ impl Relay {
         self.stop.cancel();
     }
 
-    /// A failed helper login, explained by the transport where it
-    /// failed to open the stream: the helper saw only a closed
+    /// A failed login, explained by the transport where it failed
+    /// to open the stream: the client saw only a closed
     /// connection, which reads as a server error. An answer from the
     /// server itself, a refused login or a TLS failure, stands.
     pub(crate) fn explain(&self, error: DriverError) -> DriverError {

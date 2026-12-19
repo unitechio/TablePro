@@ -35,7 +35,7 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 pub(crate) struct OracleConnection {
     client: Arc<Mutex<OracleClient>>,
     config: ConnectConfig,
-    // The SSH relay every helper client of this connection dials, where
+    // The SSH relay every session of this connection dials, where
     // the route needs one. Editor sessions hold a clone, so it lives
     // until the last of them goes; `close` stops it outright.
     relay: Option<Arc<Relay>>,
@@ -44,7 +44,8 @@ pub(crate) struct OracleConnection {
     link: LinkWatch,
     settings: WorkspaceSettings,
     current_schema: String,
-    closed: AtomicBool,
+    // Shared with the keep-alive task, which stops on it.
+    closed: Arc<AtomicBool>,
 }
 
 impl OracleConnection {
@@ -61,7 +62,7 @@ impl OracleConnection {
             client.current_schema.clone()
         };
         let dialect = Arc::new(OracleDialect::new(server.major));
-        Self {
+        let connection = Self {
             client: Arc::new(Mutex::new(client)),
             config,
             relay,
@@ -70,8 +71,51 @@ impl OracleConnection {
             link: LinkWatch::new(),
             settings,
             current_schema,
-            closed: AtomicBool::new(false),
+            closed: Arc::new(AtomicBool::new(false)),
+        };
+        connection.spawn_keep_alive();
+        connection
+    }
+
+    /// The spec's keep-alive: ping the workspace session on the
+    /// interval so a firewall or the server's idle limit does not
+    /// drop it between calls. A busy session is left alone, since a
+    /// statement in flight is traffic enough, and a ping that finds
+    /// the session gone marks the link lost the way `probe` does.
+    /// Editor sessions are not pinged; each is its own client session
+    /// and lives with its tab.
+    fn spawn_keep_alive(&self) {
+        let interval = self.config.keep_alive_seconds;
+        if interval == 0 || tokio::runtime::Handle::try_current().is_err() {
+            return;
         }
+        let client = self.client.clone();
+        let link = self.link.clone();
+        let closed = self.closed.clone();
+        tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(Duration::from_secs(interval));
+            // The first tick is immediate; the session just connected.
+            ticker.tick().await;
+            loop {
+                ticker.tick().await;
+                if closed.load(Ordering::SeqCst) {
+                    return;
+                }
+                let Ok(mut client) = client.try_lock() else {
+                    continue;
+                };
+                if client.is_dead() {
+                    link.mark_lost();
+                    return;
+                }
+                let cancel = CancellationToken::new();
+                let pinged = client.ping(Some(Duration::from_secs(10)), &cancel).await;
+                if matches!(pinged, Err(DriverError::ConnectionLost { .. })) {
+                    link.mark_lost();
+                    return;
+                }
+            }
+        });
     }
 
     pub(crate) fn current_schema(&self) -> &str {
@@ -87,10 +131,10 @@ impl OracleConnection {
         Ok(())
     }
 
-    /// A helper client of its own, over the same relay the workspace
+    /// A client session of its own, over the same relay the workspace
     /// session dialled. A failure the transport recorded while it
     /// logged in is the one reported, not the closed connection the
-    /// helper saw.
+    /// client saw.
     async fn connect_client(&self) -> Result<OracleClient, DriverError> {
         if let Some(relay) = &self.relay {
             let _ = relay.take_failure();
@@ -143,7 +187,7 @@ impl OracleConnection {
         }
     }
 
-    /// A catalogue read, decoded under the types the helper reported.
+    /// A catalogue read, decoded under the types the client reported.
     pub(crate) async fn query_rows(
         &self,
         sql: &str,
@@ -635,16 +679,23 @@ impl Connection for OracleConnection {
         // own, held read-only for its whole length.
         let mut client = self.connect_client().await?;
         let mut sink = sink;
+        let read_only = self.config.read_only;
         let outcome = async {
-            client
-                .execute(
-                    "SET TRANSACTION READ ONLY",
-                    None,
-                    0,
-                    call_timeout(&options),
-                    options.cancel(),
-                )
-                .await?;
+            // A read-only spec's session already opened the read-only
+            // transaction on connect, and SET TRANSACTION must be a
+            // transaction's first statement, so setting it again
+            // would fail the export it protects.
+            if !read_only {
+                client
+                    .execute(
+                        "SET TRANSACTION READ ONLY",
+                        None,
+                        0,
+                        call_timeout(&options),
+                        options.cancel(),
+                    )
+                    .await?;
+            }
             let rows = stream_cursor(
                 &mut client,
                 &sql,
@@ -721,7 +772,7 @@ impl Connection for OracleConnection {
             client.close().await;
         }
         // The relay goes with the connection: its port stops taking
-        // helper clients, and the streams it carries close.
+        // sessions, and the streams it carries close.
         if let Some(relay) = &self.relay {
             relay.stop();
         }
@@ -940,7 +991,7 @@ async fn stream_batches(
         batch_rows = batch.rows;
         done = batch.done;
         if batch_rows.is_empty() && !done {
-            // A helper that answers empty batches forever would spin
+            // A client that answers empty batches forever would spin
             // here; treat it as the end of the cursor.
             return Ok((kept, false, notices));
         }

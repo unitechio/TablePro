@@ -2,22 +2,22 @@
 
 Driver id `oracle`, crate `core/crates/drivers/oracle`. The contract it implements is in [adding-drivers.md](../adding-drivers.md).
 
-No Rust client speaks Oracle's wire protocol without Oracle's own libraries, so the driver runs a helper process, as the SAP HANA driver does. The helper is `tablepro-oracle-helper.exe`, built from `apple/Native/OracleBridge` (Go, with the pure Go go-ora v2.9.0 client) by `windows/scripts/build-oracle.ps1` and copied beside the app. `TABLEPRO_ORACLE_HELPER` names another copy. The driver and the helper speak framed JSON over the helper's stdin and stdout. The Windows app registers the driver through the FFI crate's `engines` feature. The Linux app does not register it yet, because no Linux package carries the helper.
+The driver speaks Oracle's wire protocol in process through Oracle's own thin client, the `oracledb` crate, pinned to an exact beta (26.0.0-beta.6). It needs no Oracle Instant Client. The Windows app registers the driver through the FFI crate's `engines` feature. The Linux app does not register it yet.
 
-go-ora is the client because it is mature and pure Go: it needs no Oracle Instant Client, speaks to Oracle 10.2 and later, and covers SID and service name logins, SYSDBA and SYSOPER roles, DBMS_OUTPUT, LOBs, statement cancellation and TCPS. Oracle's own pure Rust client, rust-oracledb, is still in beta (26.0.0-beta.x), needs database 12 or later, and its API may still change. When it leaves beta it is the natural migration path: the helper process and its protocol would go away and the driver would speak the wire protocol in process, with no change to the connection form or the catalog SQL.
+The beta is a deliberate trade. It speaks to Oracle Database 12 and later, so 10.2 and 11g servers no longer connect, and its API may still change between betas, which is why the version is pinned exactly. It covers SID and service name logins, SYSDBA and SYSOPER roles, tnsnames.ora aliases, DBMS_OUTPUT, LOBs and TCPS. Statement cancellation is bounded by the statement timeout, since the client has no break call another thread can make; a cancelled statement with no timeout gives the session up as lost. The OCI and OCI8 driver choices need Oracle Instant Client on the machine and are refused by name until a backend for them lands.
 
 ## Connections
 
 - The default port is 1521.
-- The connection form's database field is a service name, such as `ORCLPDB1`. A SID goes in the same field behind a `sid:` prefix, as in `sid:XE`. The two are never both sent.
+- The connection form's database field is a service name, such as `ORCLPDB1`. A SID goes in the same field behind a `sid:` prefix, as in `sid:XE`. The two are never both sent. The extended form writes an `ora:v1:` spec in the same field instead: service, SID, a TNS alias resolved through tnsnames.ora (`TNS_ADMIN` names its folder), a long descriptor, or a JDBC-style URL, with the thin, OCI or OCI8 driver choice, read-only, a session time zone, a startup script and a keep-alive interval beside it. An empty host in a URL is this machine, as in `oracle:thin:@:15211:portal1`. A connect error names the effective host, port and SID or service that was dialled.
 - A username ending in `as sysdba` or `as sysoper`, as in `sys as sysdba`, logs in with that role. Any other username is a normal login.
 - A connection URL is `oracle://user:password@host:1521/SERVICE`. The path is the service name. `?sid=XE` names a SID instead, and `?service_name=PROD` a service where the path is empty. An Oracle JDBC thin URL is read too: `jdbc:oracle:thin:@host:1521:XE` names the SID, `jdbc:oracle:thin:@//host:1521/SERVICE` and `jdbc:oracle:thin:@host:1521/SERVICE` the service, each with an optional `user/password@` before the `@`. The OCI and OCI8 JDBC types, a TNS descriptor and a TNS alias are not read.
-- An SSH tunnel works: the helper dials a loopback relay the driver holds for the connection's life, and each helper client, the workspace session, an editor tab or a streamed read, opens its own stream through the tunnel. Only this user's processes are carried by the relay. Where a loopback connection's owner cannot be named, as on macOS, the relay carries no one and the login fails.
+- An SSH tunnel works: the client dials a loopback relay the driver holds for the connection's life, and each session, the workspace session, an editor tab or a streamed read, opens its own stream through the tunnel. Only this user's processes are carried by the relay. Where a loopback connection's owner cannot be named, as on macOS, the relay carries no one and the login fails. A TNS alias cannot go through a tunnel, since it resolves to the real host; the long format can.
 - Schemas are users. The sidebar lists tables, views, materialized views, sequences, functions, procedures and triggers. Packages, types, synonyms and database links have no kind in the driver contract, so they do not appear in the sidebar. SQL reaches them as usual.
 
 ## TLS
 
-Plain Oracle Net on port 1521 is not encrypted, so a new connection starts with TLS off. TCPS is a separate listener, usually on port 2484. A TLS mode on that port wraps the connection in TLS and checks the certificate against the host, or against the server name override where one is set. There is no mode that tries TLS and falls back, because the listener is one or the other. An Oracle wallet is not read.
+Plain Oracle Net on port 1521 is not encrypted, so a new connection starts with TLS off. TCPS is a separate listener, usually on port 2484. A TLS mode on that port wraps the connection in TLS and checks the certificate against the host and the public roots. There is no mode that tries TLS and falls back, because the listener is one or the other. The CA path is read as an Oracle wallet folder holding `ewallet.pem`; a CA file on its own, a client certificate and a server name override are refused by name until the thin client accepts them.
 
 ## SQL and PL/SQL
 
@@ -34,5 +34,7 @@ A run that can hold a password stays out of the query history: `CREATE USER`, `A
 ## Not covered
 
 - A PL/SQL debugger, and package, type, synonym and database link browsing in the sidebar.
-- Oracle wallet sign-in, and RAC or SCAN failover beyond the one host a connection names.
+- Oracle wallet sign-in beyond a wallet folder as the CA path. A long descriptor's address list is walked by the client, so RAC and SCAN failover work there; the plain host and port form names one host.
+- The OCI and OCI8 drivers, which need Oracle Instant Client. They are refused by name in the connection spec until a backend for them lands.
+- Auto-disconnect after idle time and the transaction control choice are stored in the spec but not applied yet. Keep-alive pings the workspace session; editor tabs are not pinged.
 - Oracle Text and spatial type editors.
