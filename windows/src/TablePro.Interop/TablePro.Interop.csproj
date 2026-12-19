@@ -34,10 +34,6 @@
     <HanaArchitecture Condition="'$(CoreRuntimeIdentifier)' == 'win-arm64'">arm64</HanaArchitecture>
     <HanaHelperName Condition="'$(HanaArchitecture)' != ''">tablepro-hana-helper.exe</HanaHelperName>
     <HanaHelperPath Condition="'$(HanaArchitecture)' != ''">$([MSBuild]::NormalizePath('$(RepositoryRoot)', 'windows', '_build', 'hana', 'win-$(HanaArchitecture)', '$(HanaHelperName)'))</HanaHelperPath>
-    <OracleArchitecture Condition="'$(CoreRuntimeIdentifier)' == 'win-x64'">x64</OracleArchitecture>
-    <OracleArchitecture Condition="'$(CoreRuntimeIdentifier)' == 'win-arm64'">arm64</OracleArchitecture>
-    <OracleHelperName Condition="'$(OracleArchitecture)' != ''">tablepro-oracle-helper.exe</OracleHelperName>
-    <OracleHelperPath Condition="'$(OracleArchitecture)' != ''">$([MSBuild]::NormalizePath('$(RepositoryRoot)', 'windows', '_build', 'oracle', 'win-$(OracleArchitecture)', '$(OracleHelperName)'))</OracleHelperPath>
     <!-- The hybrid CRT, as Native AOT and the Windows App SDK link it: no VC++ redistributable on the machine (docs/decisions/0005-distribution.md). -->
     <CoreRustFlags Condition="$(CargoTriple.EndsWith('-windows-msvc'))">-C target-feature=+crt-static -C link-arg=/NODEFAULTLIB:libucrt.lib -C link-arg=/DEFAULTLIB:ucrt.lib</CoreRustFlags>
     <CoreBuildEnvironment Condition="'$(CoreRustFlags)' != ''">RUSTFLAGS=$(RUSTFLAGS) $(CoreRustFlags)</CoreBuildEnvironment>
@@ -55,7 +51,6 @@
     <None Include="$(CoreLibraryPath)" Link="$(CoreLibraryName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
     <None Include="$(CommandLinePath)" Condition="'$(CommandLinePath)' != ''" Link="$(CommandLineName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
     <None Include="$(HanaHelperPath)" Condition="'$(HanaHelperPath)' != ''" Link="$(HanaHelperName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(OracleHelperPath)" Condition="'$(OracleHelperPath)' != ''" Link="$(OracleHelperName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <!-- Only the files, laid out as the core looks for them: conpty.dll beside the library, OpenConsole.exe in a folder named for the architecture. -->
@@ -77,8 +72,6 @@
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepositoryRoot)windows/scripts/build-hana.ps1&quot; -Architecture $(HanaArchitecture)" />
   </Target>
 
-  <Target Name="BuildOracleHelper" BeforeTargets="BeforeBuild" Condition="'$(OracleArchitecture)' != '' And '$(SkipOracleBuild)' != 'true'">
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepositoryRoot)windows/scripts/build-oracle.ps1&quot; -Architecture $(OracleArchitecture)" />
   </Target>
 
   <!-- Cargo reports its own errors and exits non-zero; its output is not MSBuild's error format. -->
