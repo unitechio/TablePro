@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -38,6 +39,8 @@ public sealed partial class ConnectionFormWindow : Window
     private CancellationTokenSource? _testing;
     private bool _busy;
     private bool _fillingTls;
+    private bool _fillingOracle;
+    private IReadOnlyDictionary<string, string> _tnsAliases = new Dictionary<string, string>();
     private TlsRemedy? _remedy;
     // A team's copy, which a save publishes to the team instead of the library, under the sign-in shown when it opened.
     private readonly TeamConnectionRow? _teamCopy;
@@ -262,6 +265,8 @@ public sealed partial class ConnectionFormWindow : Window
         PortBox.Text = draft.Port;
         UserBox.Text = draft.UserName;
         PasswordInput.Password = draft.Password;
+        SetPasswordRevealed(PasswordInput, PasswordRevealIcon, revealed: false);
+        SetPasswordRevealed(SshPasswordInput, SshPasswordRevealIcon, revealed: false);
         PasswordInput.PlaceholderText = draft.IsNew ? string.Empty : Strings.Get("PasswordKeptPlaceholder");
         DatabaseBox.Text = draft.Database;
         // Oracle's database field is a service name, or a SID behind sid:.
@@ -270,6 +275,16 @@ public sealed partial class ConnectionFormWindow : Window
             engine.Id == "oracle" ? "OracleDatabasePlaceholder" : "DatabaseBox.PlaceholderText");
         // Oracle roles ride on the username: "sys as sysdba".
         UserBox.PlaceholderText = engine.Id == "oracle" ? Strings.Get("OracleUserPlaceholder") : string.Empty;
+        OraclePanel.Visibility = draft.IsOracle ? Visibility.Visible : Visibility.Collapsed;
+        if (draft.IsOracle)
+        {
+            FillOracle(draft);
+        }
+        else
+        {
+            HostPortGrid.Visibility = Visibility.Visible;
+            DatabaseBox.Visibility = Visibility.Visible;
+        }
         FileBox.Text = draft.IsFileEngine ? draft.Database : string.Empty;
         SshSwitch.IsOn = draft.UseSsh;
         SshHostBox.Text = draft.SshHost;
@@ -335,6 +350,24 @@ public sealed partial class ConnectionFormWindow : Window
             draft.ServerName = ServerNameBox.Text;
             draft.ClientCertificate = ClientCertificateBox.Text;
             draft.ClientKey = ClientKeyBox.Text;
+            if (draft.IsOracle)
+            {
+                draft.OracleType = SelectedOracleType;
+                draft.OracleSid = OracleSidBox.Text;
+                draft.OracleTnsAlias = OracleTnsAliasBox.Text;
+                draft.OracleDescriptor = OracleDescriptorBox.Text;
+                draft.OracleUrl = OracleUrlBox.Text;
+                draft.OracleDriver = SelectedOracleDriver;
+                draft.OracleInstantClientDir = OracleInstantClientBox.Text;
+                draft.OracleReadOnly = OracleReadOnlySwitch.IsOn;
+                draft.OracleTransactionControl = OracleTransactionBox.SelectedIndex == 1
+                    ? OracleTransactionControl.Manual
+                    : OracleTransactionControl.Auto;
+                draft.OracleKeepAlive = OracleKeepAliveBox.Text;
+                draft.OracleAutoDisconnect = OracleAutoDisconnectBox.Text;
+                draft.OracleTimeZone = OracleTimeZoneBox.Text;
+                draft.OracleStartupScript = OracleStartupScriptBox.Text;
+            }
         }
 
         draft.SafeMode = (SafeMode)Math.Max(0, SafeModeBox.SelectedIndex);
@@ -408,6 +441,13 @@ public sealed partial class ConnectionFormWindow : Window
         FormField.JumpHosts => SshJumpHostsBox,
         FormField.ClientKey => ClientKeyBox,
         FormField.ConnectTimeout => ConnectTimeoutBox,
+        FormField.OracleServiceName => DatabaseBox,
+        FormField.OracleSid => OracleSidBox,
+        FormField.OracleTnsAlias => OracleTnsAliasBox,
+        FormField.OracleDescriptor => OracleDescriptorBox,
+        FormField.OracleUrl => OracleUrlBox,
+        FormField.OracleKeepAlive => OracleKeepAliveBox,
+        FormField.OracleAutoDisconnect => OracleAutoDisconnectBox,
         _ => TimeoutBox,
     };
 
@@ -418,6 +458,10 @@ public sealed partial class ConnectionFormWindow : Window
         (_, FieldProblem.Required) => Strings.Get("FieldRequired"),
         (_, FieldProblem.NotANumber) => Strings.Get("FieldNotANumber"),
         (_, FieldProblem.NotAbsolute) => Strings.Get("FieldNotAbsolute"),
+        (FormField.OracleDescriptor, _) => Strings.Get("OracleDescriptorInvalid"),
+        (FormField.OracleUrl, _) => Strings.Get("OracleUrlInvalid"),
+        (FormField.OracleKeepAlive, _) => Strings.Get("OracleSecondsRange"),
+        (FormField.OracleAutoDisconnect, _) => Strings.Get("OracleSecondsRange"),
         (FormField.Timeout, FieldProblem.OutOfRange) => Strings.Get("FieldTimeoutRange"),
         (FormField.ConnectTimeout, FieldProblem.OutOfRange) => Strings.Get("FieldConnectTimeoutRange"),
         _ => Strings.Get("FieldPortRange"),
@@ -450,7 +494,11 @@ public sealed partial class ConnectionFormWindow : Window
     private void ClearErrors()
     {
         TextBox[] boxes =
-            [HostBox, PortBox, FileBox, SshHostBox, SshPortBox, SshKeyBox, SshJumpHostsBox, ClientKeyBox, TimeoutBox, ConnectTimeoutBox];
+            [
+                HostBox, PortBox, FileBox, SshHostBox, SshPortBox, SshKeyBox, SshJumpHostsBox, ClientKeyBox,
+                TimeoutBox, ConnectTimeoutBox, DatabaseBox, OracleSidBox, OracleTnsAliasBox, OracleDescriptorBox,
+                OracleUrlBox, OracleKeepAliveBox, OracleAutoDisconnectBox,
+            ];
         foreach (var box in boxes)
         {
             box.Description = null;
@@ -460,6 +508,7 @@ public sealed partial class ConnectionFormWindow : Window
 
     private void SetStatus(string text, bool? success)
     {
+        OracleDiagnosticText.Visibility = Visibility.Collapsed;
         _remedy = null;
         TlsRemedyButton.Visibility = Visibility.Collapsed;
         StatusText.Text = text;
@@ -551,6 +600,7 @@ public sealed partial class ConnectionFormWindow : Window
         }
 
         _draft.Port = PortBox.Text;
+        RefreshOracleUrl();
         _draft.FollowTlsDefault(_engine);
         if (SelectedTlsMode != _draft.TlsMode)
         {
@@ -564,7 +614,7 @@ public sealed partial class ConnectionFormWindow : Window
     {
         var visibility = AuthBox.SelectedIndex == 1 ? Visibility.Collapsed : Visibility.Visible;
         UserBox.Visibility = visibility;
-        PasswordInput.Visibility = visibility;
+        PasswordGrid.Visibility = visibility;
     }
 
     private void UpdateTls()
@@ -579,6 +629,23 @@ public sealed partial class ConnectionFormWindow : Window
     }
 
     private void OnAuthChanged(object sender, SelectionChangedEventArgs e) => UpdateAuthentication();
+
+    // The eye shows the password until it is pressed again; nothing about it is saved.
+    private void OnPasswordReveal(object sender, RoutedEventArgs e) =>
+        SetPasswordRevealed(
+            PasswordInput, PasswordRevealIcon, PasswordInput.PasswordRevealMode == PasswordRevealMode.Hidden);
+
+    private void OnSshPasswordReveal(object sender, RoutedEventArgs e) =>
+        SetPasswordRevealed(
+            SshPasswordInput,
+            SshPasswordRevealIcon,
+            SshPasswordInput.PasswordRevealMode == PasswordRevealMode.Hidden);
+
+    private static void SetPasswordRevealed(PasswordBox box, FontIcon icon, bool revealed)
+    {
+        box.PasswordRevealMode = revealed ? PasswordRevealMode.Visible : PasswordRevealMode.Hidden;
+        icon.Glyph = revealed ? "\uE1ED" : "\uE890";
+    }
 
     private void OnTlsChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -683,6 +750,276 @@ public sealed partial class ConnectionFormWindow : Window
         {
             UpdateSummaries();
         }
+    }
+
+
+    private OracleConnectionType SelectedOracleType =>
+        OracleTypeBox.SelectedItem is ComboBoxItem { Tag: string tag }
+        && Enum.TryParse<OracleConnectionType>(tag, out var type)
+            ? type
+            : OracleConnectionType.Service;
+
+    private OracleDriver SelectedOracleDriver =>
+        OracleDriverBox.SelectedItem is ComboBoxItem { Tag: string tag }
+        && Enum.TryParse<OracleDriver>(tag, out var driver)
+            ? driver
+            : OracleDriver.Thin;
+
+    private void FillOracle(ConnectionDraft draft)
+    {
+        _fillingOracle = true;
+        OracleTypeBox.SelectedIndex = draft.OracleType switch
+        {
+            OracleConnectionType.Sid => 0,
+            OracleConnectionType.Tns => 2,
+            OracleConnectionType.LongForm => 3,
+            OracleConnectionType.Url => 4,
+            _ => 1,
+        };
+        OracleSidBox.Text = draft.OracleSid;
+        OracleTnsAliasBox.Text = draft.OracleTnsAlias;
+        OracleDescriptorBox.Text = draft.OracleDescriptor;
+        OracleUrlBox.Text = draft.OracleUrl;
+        OracleDriverBox.SelectedIndex = (int)draft.OracleDriver;
+        OracleInstantClientBox.Text = draft.OracleInstantClientDir;
+        OracleReadOnlySwitch.IsOn = draft.OracleReadOnly;
+        OracleTransactionBox.SelectedIndex = draft.OracleTransactionControl == OracleTransactionControl.Manual ? 1 : 0;
+        OracleKeepAliveBox.Text = draft.OracleKeepAlive;
+        OracleAutoDisconnectBox.Text = draft.OracleAutoDisconnect;
+        OracleTimeZoneBox.Text = draft.OracleTimeZone;
+        OracleStartupScriptBox.Text = draft.OracleStartupScript;
+        _tnsAliases = new Dictionary<string, string>();
+        OracleTnsChoiceBox.Items.Clear();
+        OracleTnsChoiceBox.Visibility = Visibility.Collapsed;
+        UpdateOracleFields();
+        _fillingOracle = false;
+        RefreshOracleUrl();
+    }
+
+    // Only the fields the chosen type names, as DataGrip's selector swaps them; the port is never touched.
+    private void UpdateOracleFields()
+    {
+        var type = SelectedOracleType;
+        HostPortGrid.Visibility = type is OracleConnectionType.Sid or OracleConnectionType.Service
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        DatabaseBox.Visibility = type == OracleConnectionType.Service ? Visibility.Visible : Visibility.Collapsed;
+        OracleSidBox.Visibility = type == OracleConnectionType.Sid ? Visibility.Visible : Visibility.Collapsed;
+        OracleTnsGrid.Visibility = type == OracleConnectionType.Tns ? Visibility.Visible : Visibility.Collapsed;
+        OracleDescriptorBox.Visibility = type is OracleConnectionType.Tns or OracleConnectionType.LongForm
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        UpdateOracleDriverInfo();
+    }
+
+    private void UpdateOracleDriverInfo()
+    {
+        var driver = SelectedOracleDriver;
+        OracleDriverInfoText.Text = Strings.Get(driver switch
+        {
+            OracleDriver.Oci => "OracleDriverOciInfo",
+            OracleDriver.Oci8 => "OracleDriverOci8Info",
+            _ => "OracleDriverThinInfo",
+        });
+        OracleInstantClientGrid.Visibility = driver == OracleDriver.Thin
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private OracleConnectionSpec OracleSpecFromFields() => new()
+    {
+        Type = SelectedOracleType,
+        ServiceName = DatabaseBox.Text,
+        Sid = OracleSidBox.Text,
+        TnsAlias = OracleTnsAliasBox.Text,
+        Descriptor = OracleDescriptorBox.Text,
+        Url = OracleUrlBox.Text,
+        Driver = SelectedOracleDriver,
+    };
+
+    // The URL under the fields follows them, as DataGrip's does; a URL-only connection keeps its own.
+    private void RefreshOracleUrl()
+    {
+        if (_fillingOracle || _draft is not { IsOracle: true } || SelectedOracleType == OracleConnectionType.Url)
+        {
+            return;
+        }
+
+        var port = int.TryParse(PortBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            ? number
+            : OracleConnectionSpec.DefaultPort;
+        _fillingOracle = true;
+        OracleUrlBox.Text = OracleSpecFromFields().BuildUrl(HostBox.Text, port);
+        _fillingOracle = false;
+    }
+
+    private void OnOracleTypeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_fillingOracle && _draft is { IsOracle: true })
+        {
+            UpdateOracleFields();
+            RefreshOracleUrl();
+        }
+    }
+
+    private void OnOracleDriverChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_fillingOracle && _draft is { IsOracle: true })
+        {
+            UpdateOracleDriverInfo();
+            RefreshOracleUrl();
+        }
+    }
+
+    private void OnOracleFieldsChanged(object sender, TextChangedEventArgs e) => RefreshOracleUrl();
+
+    // A pasted URL fills the fields it names; an unreadable one is left for Validate to name.
+    private void OnOracleUrlChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_fillingOracle || _draft is not { IsOracle: true }
+            || SelectedOracleType == OracleConnectionType.Url
+            || !OracleConnectionSpec.TryParseUrl(OracleUrlBox.Text, out var parts))
+        {
+            return;
+        }
+
+        _fillingOracle = true;
+        OracleTypeBox.SelectedIndex = parts.Type switch
+        {
+            OracleConnectionType.Sid => 0,
+            OracleConnectionType.Tns => 2,
+            OracleConnectionType.LongForm => 3,
+            OracleConnectionType.Url => 4,
+            _ => 1,
+        };
+        if (parts.Host.Length > 0)
+        {
+            HostBox.Text = parts.Host;
+        }
+
+        if (parts.Port is { } port)
+        {
+            PortBox.Text = port.ToString(CultureInfo.InvariantCulture);
+        }
+
+        DatabaseBox.Text = parts.ServiceName ?? DatabaseBox.Text;
+        OracleSidBox.Text = parts.Sid ?? OracleSidBox.Text;
+        OracleTnsAliasBox.Text = parts.TnsAlias ?? OracleTnsAliasBox.Text;
+        OracleDescriptorBox.Text = parts.Descriptor ?? OracleDescriptorBox.Text;
+        if (parts.UserName is { } user)
+        {
+            UserBox.Text = user;
+        }
+
+        if (parts.Password is { } password)
+        {
+            PasswordInput.Password = password;
+        }
+
+        if (parts.Driver is { } driver)
+        {
+            OracleDriverBox.SelectedIndex = (int)driver;
+        }
+
+        UpdateOracleFields();
+        _fillingOracle = false;
+    }
+
+    private async void OnImportTnsNames(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileOpenPicker(AppWindow.Id);
+        picker.FileTypeFilter.Add(".ora");
+        picker.FileTypeFilter.Add("*");
+        var result = await picker.PickSingleFileAsync();
+        if (result is null)
+        {
+            return;
+        }
+
+        _tnsAliases = OracleConnectionSpec.ParseTnsNames(await File.ReadAllTextAsync(result.Path));
+        OracleTnsChoiceBox.Items.Clear();
+        foreach (var alias in _tnsAliases.Keys.OrderBy(name => name, StringComparer.OrdinalIgnoreCase))
+        {
+            OracleTnsChoiceBox.Items.Add(new ComboBoxItem { Content = alias, Tag = alias });
+        }
+
+        OracleTnsChoiceBox.Visibility = _tnsAliases.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SetStatus(
+            _tnsAliases.Count > 0
+                ? Strings.Format("OracleTnsImported", _tnsAliases.Count)
+                : Strings.Get("OracleTnsNone"),
+            _tnsAliases.Count > 0);
+    }
+
+    private void OnOracleTnsChoiceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_fillingOracle || OracleTnsChoiceBox.SelectedItem is not ComboBoxItem { Tag: string alias }
+            || !_tnsAliases.TryGetValue(alias, out var descriptor))
+        {
+            return;
+        }
+
+        _fillingOracle = true;
+        OracleTnsAliasBox.Text = alias;
+        OracleDescriptorBox.Text = descriptor;
+        if (OracleConnectionSpec.TryParseDescriptor(descriptor, out var parts))
+        {
+            if (parts.Host is { } host)
+            {
+                HostBox.Text = host;
+            }
+
+            if (parts.Port is { } port)
+            {
+                PortBox.Text = port.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        _fillingOracle = false;
+        RefreshOracleUrl();
+    }
+
+    // The folder is picked by its oci.dll, which also proves the folder holds an Instant Client.
+    private async void OnBrowseInstantClient(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileOpenPicker(AppWindow.Id);
+        picker.FileTypeFilter.Add(".dll");
+        picker.FileTypeFilter.Add("*");
+        var result = await picker.PickSingleFileAsync();
+        if (result is not null)
+        {
+            OracleInstantClientBox.Text = Path.GetDirectoryName(result.Path) ?? result.Path;
+        }
+    }
+
+    private async void OnOracleInstantClientDownload(object sender, RoutedEventArgs e) =>
+        await Launcher.LaunchUriAsync(
+            new Uri("https://www.oracle.com/database/technologies/instant-client/downloads.html"));
+
+    // What a failed test actually tried, so it can be set beside DataGrip's fields; never the password.
+    private void ShowOracleDiagnostic(ConnectionDraft draft)
+    {
+        if (!draft.IsOracle)
+        {
+            return;
+        }
+
+        var record = draft.ToConnection();
+        var target = draft.OracleType switch
+        {
+            OracleConnectionType.Sid => "SID " + draft.OracleSid.Trim(),
+            OracleConnectionType.Tns => draft.OracleTnsAlias.Trim(),
+            OracleConnectionType.LongForm => OracleConnectionSpec.TryParseDescriptor(draft.OracleDescriptor, out var parts)
+                ? parts.ServiceName ?? parts.Sid ?? string.Empty
+                : string.Empty,
+            OracleConnectionType.Url => OracleConnectionSpec.TryParseUrl(draft.OracleUrl, out var parts)
+                ? draft.OracleSpec().WithUrl(parts).BuildUrl(parts.Host, parts.Port)
+                : string.Empty,
+            _ => draft.Database.Trim(),
+        };
+        OracleDiagnosticText.Text = Strings.Format(
+            "OracleTestDiagnostic", draft.OracleType, record.Host, record.Port, target, draft.OracleDriver);
+        OracleDiagnosticText.Visibility = Visibility.Visible;
     }
 
     private void OnEngineSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) =>
@@ -884,6 +1221,7 @@ public sealed partial class ConnectionFormWindow : Window
         catch (TableProException exception)
         {
             SetFailure(exception.Error);
+            ShowOracleDiagnostic(draft);
         }
         catch (OperationCanceledException)
         {

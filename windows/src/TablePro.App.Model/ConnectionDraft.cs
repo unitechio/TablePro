@@ -15,6 +15,13 @@ public enum FormField
     ClientKey,
     Timeout,
     ConnectTimeout,
+    OracleServiceName,
+    OracleSid,
+    OracleTnsAlias,
+    OracleDescriptor,
+    OracleUrl,
+    OracleKeepAlive,
+    OracleAutoDisconnect,
 }
 
 public enum FieldProblem
@@ -63,6 +70,39 @@ public sealed class ConnectionDraft
     public string Port { get; set; } = string.Empty;
 
     public string Database { get; set; } = string.Empty;
+
+    // Oracle's own fields, kept in the database field as an OracleConnectionSpec; Database holds the service name.
+    public OracleConnectionType OracleType { get; set; } = OracleConnectionType.Service;
+
+    public string OracleSid { get; set; } = string.Empty;
+
+    public string OracleTnsAlias { get; set; } = string.Empty;
+
+    public string OracleDescriptor { get; set; } = string.Empty;
+
+    public string OracleUrl { get; set; } = string.Empty;
+
+    public OracleDriver OracleDriver { get; set; } = OracleDriver.Thin;
+
+    public string OracleInstantClientDir { get; set; } = string.Empty;
+
+    // Kept only so a spec written by an older build round-trips; the Thin driver needs no helper now.
+    public string OracleHelperPath { get; set; } = string.Empty;
+
+    public bool OracleReadOnly { get; set; }
+
+    public OracleTransactionControl OracleTransactionControl { get; set; } = OracleTransactionControl.Auto;
+
+    // Seconds as typed, like the timeouts; empty or 0 leaves the option off.
+    public string OracleKeepAlive { get; set; } = string.Empty;
+
+    public string OracleAutoDisconnect { get; set; } = string.Empty;
+
+    public string OracleTimeZone { get; set; } = string.Empty;
+
+    public string OracleStartupScript { get; set; } = string.Empty;
+
+    public bool IsOracle => EngineId == "oracle";
 
     public string UserName { get; set; } = string.Empty;
 
@@ -166,7 +206,7 @@ public sealed class ConnectionDraft
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(engine);
-        return new ConnectionDraft
+        var draft = new ConnectionDraft
         {
             _savedSsh = connection.Ssh,
             Id = connection.Id,
@@ -206,7 +246,59 @@ public sealed class ConnectionDraft
             GroupId = connection.GroupId,
             LastOpened = connection.LastOpened,
         };
+        if (draft.IsOracle)
+        {
+            draft.ApplyOracleSpec(OracleConnectionSpec.Parse(connection.Database));
+        }
+
+        return draft;
     }
+
+    // The spec's fields over the draft's, for a saved connection and for a URL the core read as one.
+    public void ApplyOracleSpec(OracleConnectionSpec spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        OracleType = spec.Type;
+        Database = spec.ServiceName ?? string.Empty;
+        OracleSid = spec.Sid ?? string.Empty;
+        OracleTnsAlias = spec.TnsAlias ?? string.Empty;
+        OracleDescriptor = spec.Descriptor ?? string.Empty;
+        OracleUrl = spec.Url ?? string.Empty;
+        OracleDriver = spec.Driver;
+        OracleInstantClientDir = spec.InstantClientDir ?? string.Empty;
+        OracleHelperPath = spec.HelperPath ?? string.Empty;
+        OracleReadOnly = spec.ReadOnly ?? false;
+        OracleTransactionControl = spec.TransactionControl ?? OracleTransactionControl.Auto;
+        OracleKeepAlive = spec.KeepAliveSeconds?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        OracleAutoDisconnect = spec.AutoDisconnectSeconds?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        OracleTimeZone = spec.TimeZone ?? string.Empty;
+        OracleStartupScript = spec.StartupScript ?? string.Empty;
+    }
+
+    // Only the fields the chosen type names, so switching type never saves the last one's leftovers.
+    public OracleConnectionSpec OracleSpec() => new()
+    {
+        Type = OracleType,
+        ServiceName = OracleType == OracleConnectionType.Service ? Blank(Database) : null,
+        Sid = OracleType == OracleConnectionType.Sid ? Blank(OracleSid) : null,
+        TnsAlias = OracleType == OracleConnectionType.Tns ? Blank(OracleTnsAlias) : null,
+        Descriptor = OracleType is OracleConnectionType.Tns or OracleConnectionType.LongForm
+            ? Blank(OracleDescriptor)
+            : null,
+        Url = OracleType == OracleConnectionType.Url ? Blank(OracleUrl) : null,
+        Driver = OracleDriver,
+        InstantClientDir = Blank(OracleInstantClientDir),
+        HelperPath = Blank(OracleHelperPath),
+        ReadOnly = OracleReadOnly ? true : null,
+        TransactionControl = OracleTransactionControl == OracleTransactionControl.Manual
+            ? OracleTransactionControl.Manual
+            : null,
+        KeepAliveSeconds = Seconds(OracleKeepAlive),
+        AutoDisconnectSeconds = Seconds(OracleAutoDisconnect),
+        TimeZone = Blank(OracleTimeZone),
+        StartupScript = Blank(OracleStartupScript),
+    };
+
 
     public void Apply(ParsedConnectionUrl url, DatabaseEngine engine)
     {
@@ -231,6 +323,11 @@ public sealed class ConnectionDraft
         {
             TlsModeChosen = false;
             FollowTlsDefault(engine);
+        }
+
+        if (IsOracle)
+        {
+            ApplyOracleSpec(OracleConnectionSpec.Parse(url.Database));
         }
 
         CaFile = url.CaFile ?? CaFile;
@@ -274,12 +371,20 @@ public sealed class ConnectionDraft
             return errors;
         }
 
-        if (string.IsNullOrWhiteSpace(Host))
+        // A TNS, Long or URL Oracle connection names its address in the descriptor or URL itself.
+        var namesAddress = !IsOracle
+            || OracleType is OracleConnectionType.Sid or OracleConnectionType.Service;
+        // An empty Oracle host means this computer, as DataGrip leaves it; it saves as localhost.
+        if (!IsOracle && namesAddress && string.IsNullOrWhiteSpace(Host))
         {
             errors.Add(new FieldError(FormField.Host, FieldProblem.Required));
         }
 
-        CheckPort(errors, FormField.Port, Port, required: true);
+        CheckPort(errors, FormField.Port, Port, required: namesAddress);
+        if (IsOracle)
+        {
+            CheckOracle(errors);
+        }
         if (UseSsh)
         {
             if (string.IsNullOrWhiteSpace(SshHost))
@@ -312,7 +417,15 @@ public sealed class ConnectionDraft
         }
 
         var host = Host.Trim();
-        var database = Database.Trim();
+        var database = IsOracle
+            ? OracleType switch
+            {
+                OracleConnectionType.Sid => OracleSid.Trim(),
+                OracleConnectionType.Tns => OracleTnsAlias.Trim(),
+                OracleConnectionType.Service => Database.Trim(),
+                _ => string.Empty,
+            }
+            : Database.Trim();
         return database.Length > 0 && host.Length > 0 ? $"{database}@{host}" : host.Length > 0 ? host : EngineId;
     }
 
@@ -334,13 +447,15 @@ public sealed class ConnectionDraft
             };
         }
 
+        // A descriptor or URL Oracle connection still saves the address it names, for the core to dial.
+        var (host, port, database) = OracleTarget();
         return new SavedConnection(
             Id,
             name,
             EngineId,
-            Host.Trim(),
-            ParsePort(Port) ?? 0,
-            Database.Trim(),
+            host,
+            port,
+            database,
             UserName.Trim(),
             new TlsSettings(
                 TlsMode,
@@ -372,6 +487,32 @@ public sealed class ConnectionDraft
             LocalOnly = ChosenLocalOnly(),
             ConnectTimeoutSeconds = Seconds(ConnectTimeout),
         };
+    }
+
+    private (string Host, int Port, string Database) OracleTarget()
+    {
+        if (!IsOracle)
+        {
+            return (Host.Trim(), ParsePort(Port) ?? 0, Database.Trim());
+        }
+
+        var spec = OracleSpec();
+        var host = Blank(Host) ?? "localhost";
+        var port = ParsePort(Port) ?? OracleConnectionSpec.DefaultPort;
+        if (OracleType is OracleConnectionType.Tns or OracleConnectionType.LongForm
+            && OracleConnectionSpec.TryParseDescriptor(OracleDescriptor, out var descriptor))
+        {
+            host = descriptor.Host ?? host;
+            port = descriptor.Port ?? port;
+        }
+        else if (OracleType == OracleConnectionType.Url
+            && OracleConnectionSpec.TryParseUrl(OracleUrl, out var parts))
+        {
+            host = parts.Host.Length > 0 ? parts.Host : host;
+            port = parts.Port ?? port;
+        }
+
+        return (host, port, spec.ToDatabaseField());
     }
 
     private AiPolicy? ChosenAiPolicy() => AiPolicy == (_savedAiPolicy ?? AiPolicy.Ask) ? _savedAiPolicy : AiPolicy;
@@ -456,6 +597,58 @@ public sealed class ConnectionDraft
         {
             errors.Add(new FieldError(field, FieldProblem.OutOfRange));
         }
+    }
+
+    private void CheckOracle(List<FieldError> errors)
+    {
+        switch (OracleType)
+        {
+            case OracleConnectionType.Service when string.IsNullOrWhiteSpace(Database):
+                errors.Add(new FieldError(FormField.OracleServiceName, FieldProblem.Required));
+                break;
+            case OracleConnectionType.Sid when string.IsNullOrWhiteSpace(OracleSid):
+                errors.Add(new FieldError(FormField.OracleSid, FieldProblem.Required));
+                break;
+            case OracleConnectionType.Tns:
+                if (string.IsNullOrWhiteSpace(OracleTnsAlias))
+                {
+                    errors.Add(new FieldError(FormField.OracleTnsAlias, FieldProblem.Required));
+                }
+
+                if (!OracleConnectionSpec.TryParseDescriptor(OracleDescriptor, out _))
+                {
+                    errors.Add(new FieldError(
+                        FormField.OracleDescriptor,
+                        string.IsNullOrWhiteSpace(OracleDescriptor) ? FieldProblem.Required : FieldProblem.Invalid));
+                }
+
+                break;
+            case OracleConnectionType.LongForm:
+                if (!OracleConnectionSpec.TryParseDescriptor(OracleDescriptor, out _))
+                {
+                    errors.Add(new FieldError(
+                        FormField.OracleDescriptor,
+                        string.IsNullOrWhiteSpace(OracleDescriptor) ? FieldProblem.Required : FieldProblem.Invalid));
+                }
+
+                break;
+            case OracleConnectionType.Url:
+                if (string.IsNullOrWhiteSpace(OracleUrl))
+                {
+                    errors.Add(new FieldError(FormField.OracleUrl, FieldProblem.Required));
+                }
+                else if (!OracleConnectionSpec.TryParseUrl(OracleUrl, out _))
+                {
+                    errors.Add(new FieldError(FormField.OracleUrl, FieldProblem.Invalid));
+                }
+
+                break;
+            default:
+                break;
+        }
+
+        CheckSeconds(errors, FormField.OracleKeepAlive, OracleKeepAlive, 0, MaxQueryTimeoutSeconds);
+        CheckSeconds(errors, FormField.OracleAutoDisconnect, OracleAutoDisconnect, 0, MaxQueryTimeoutSeconds);
     }
 
     private void CheckTimeouts(List<FieldError> errors)

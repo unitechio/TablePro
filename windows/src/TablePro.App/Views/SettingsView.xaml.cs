@@ -141,6 +141,7 @@ public sealed partial class SettingsView : UserControl
         StatementSwitch.IsOn = settings.HighlightCurrentStatement;
         FoldingSwitch.IsOn = settings.CodeFolding;
         VimSwitch.IsOn = settings.VimMode;
+        OracleUppercaseKeywordsSwitch.IsOn = settings.OracleUppercaseKeywords;
         TerminalSwitch.IsOn = settings.TerminalEnabled;
         FillSchemes(LightSchemeBox, dark: false, settings.EditorLightScheme);
         FillSchemes(DarkSchemeBox, dark: true, settings.EditorDarkScheme);
@@ -369,6 +370,15 @@ public sealed partial class SettingsView : UserControl
         {
             var wrap = WordWrapSwitch.IsOn;
             _workbench.UpdateSettings(settings => settings with { WordWrap = wrap });
+        }
+    }
+
+    private void OnOracleUppercaseKeywordsToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            var uppercase = OracleUppercaseKeywordsSwitch.IsOn;
+            _workbench.UpdateSettings(settings => settings with { OracleUppercaseKeywords = uppercase });
         }
     }
 

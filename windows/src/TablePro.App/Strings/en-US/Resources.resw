@@ -647,6 +647,165 @@
   <data name="OracleUserPlaceholder" xml:space="preserve">
     <value>Username, or username as sysdba / as sysoper</value>
   </data>
+  <data name="OracleTypeBox.Header" xml:space="preserve">
+    <value>Connection type</value>
+  </data>
+  <data name="OracleTypeSid.Content" xml:space="preserve">
+    <value>SID</value>
+  </data>
+  <data name="OracleTypeService.Content" xml:space="preserve">
+    <value>Service name</value>
+  </data>
+  <data name="OracleTypeTns.Content" xml:space="preserve">
+    <value>TNS</value>
+  </data>
+  <data name="OracleTypeLong.Content" xml:space="preserve">
+    <value>Long</value>
+  </data>
+  <data name="OracleTypeUrl.Content" xml:space="preserve">
+    <value>URL only</value>
+  </data>
+  <data name="OracleSidBox.Header" xml:space="preserve">
+    <value>SID</value>
+  </data>
+  <data name="OracleSidBox.PlaceholderText" xml:space="preserve">
+    <value>XE</value>
+  </data>
+  <data name="OracleTnsAliasBox.Header" xml:space="preserve">
+    <value>TNS alias</value>
+  </data>
+  <data name="OracleTnsAliasBox.PlaceholderText" xml:space="preserve">
+    <value>SHOP</value>
+  </data>
+  <data name="OracleTnsImportButton.Content" xml:space="preserve">
+    <value>Import tnsnames.ora...</value>
+  </data>
+  <data name="OracleTnsChoiceBox.Header" xml:space="preserve">
+    <value>Alias from tnsnames.ora</value>
+  </data>
+  <data name="OracleDescriptorBox.Header" xml:space="preserve">
+    <value>Connect descriptor</value>
+  </data>
+  <data name="OracleDescriptorBox.PlaceholderText" xml:space="preserve">
+    <value>(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=db)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=shop)))</value>
+  </data>
+  <data name="OracleUrlBox.Header" xml:space="preserve">
+    <value>URL</value>
+  </data>
+  <data name="OracleUrlBox.PlaceholderText" xml:space="preserve">
+    <value>jdbc:oracle:thin:@//localhost:1521/shop</value>
+  </data>
+  <data name="OracleDriverHeader.Text" xml:space="preserve">
+    <value>Driver</value>
+  </data>
+  <data name="OracleDriverBox.Header" xml:space="preserve">
+    <value>Driver</value>
+  </data>
+  <data name="OracleDriverThin.Content" xml:space="preserve">
+    <value>Thin (rust-oracledb)</value>
+  </data>
+  <data name="OracleDriverOci.Content" xml:space="preserve">
+    <value>OCI (ODPI-C)</value>
+  </data>
+  <data name="OracleDriverOci8.Content" xml:space="preserve">
+    <value>OCI8 (legacy, maps to OCI)</value>
+  </data>
+  <data name="OracleDriverThinInfo" xml:space="preserve">
+    <value>Thin uses Oracle's rust-oracledb driver (beta), pure Rust with no Instant Client needed. It connects to Oracle Database 12 and later.</value>
+  </data>
+  <data name="OracleDriverOciInfo" xml:space="preserve">
+    <value>OCI uses ODPI-C and needs Oracle Instant Client on this computer. Pick the folder that holds oci.dll below. This driver may not be available in this build yet; the choice is saved either way.</value>
+  </data>
+  <data name="OracleDriverOci8Info" xml:space="preserve">
+    <value>OCI8 is the legacy name and maps to the OCI driver, which uses ODPI-C and needs Oracle Instant Client on this computer. Pick the folder that holds oci.dll below. This driver may not be available in this build yet; the choice is saved either way.</value>
+  </data>
+  <data name="OracleInstantClientBox.Header" xml:space="preserve">
+    <value>Instant Client folder</value>
+  </data>
+  <data name="OracleInstantClientBox.PlaceholderText" xml:space="preserve">
+    <value>C:\oracle\instantclient_23_7</value>
+  </data>
+  <data name="OracleInstantClientDownloadButton.Content" xml:space="preserve">
+    <value>Download Oracle Instant Client</value>
+  </data>
+  <data name="OracleOptionsHeader.Text" xml:space="preserve">
+    <value>Oracle options</value>
+  </data>
+  <data name="OracleReadOnlySwitch.Header" xml:space="preserve">
+    <value>Read-only</value>
+  </data>
+  <data name="OracleReadOnlySwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Read-only</value>
+  </data>
+  <data name="OracleTransactionBox.Header" xml:space="preserve">
+    <value>Transaction control</value>
+  </data>
+  <data name="OracleTransactionAuto.Content" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="OracleTransactionManual.Content" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="OracleKeepAliveBox.Header" xml:space="preserve">
+    <value>Keep-alive (seconds)</value>
+  </data>
+  <data name="OracleKeepAliveBox.PlaceholderText" xml:space="preserve">
+    <value>0</value>
+  </data>
+  <data name="OracleAutoDisconnectBox.Header" xml:space="preserve">
+    <value>Auto-disconnect (seconds)</value>
+  </data>
+  <data name="OracleAutoDisconnectBox.PlaceholderText" xml:space="preserve">
+    <value>0</value>
+  </data>
+  <data name="OracleTimeZoneBox.Header" xml:space="preserve">
+    <value>Time zone</value>
+  </data>
+  <data name="OracleTimeZoneBox.PlaceholderText" xml:space="preserve">
+    <value>Asia/Bangkok</value>
+  </data>
+  <data name="OracleStartupScriptBox.Header" xml:space="preserve">
+    <value>Startup script</value>
+  </data>
+  <data name="OracleStartupScriptBox.PlaceholderText" xml:space="preserve">
+    <value>ALTER SESSION SET ...</value>
+  </data>
+  <data name="OracleOptionsNote.Text" xml:space="preserve">
+    <value>These options are saved with the connection and apply when the driver supports them.</value>
+  </data>
+  <data name="OracleTnsImported" xml:space="preserve">
+    <value>Read {0} aliases from tnsnames.ora. Pick one above.</value>
+  </data>
+  <data name="OracleTnsNone" xml:space="preserve">
+    <value>No aliases were found in that file.</value>
+  </data>
+  <data name="OracleDescriptorInvalid" xml:space="preserve">
+    <value>Enter a connect descriptor that names a host, a service name or a SID.</value>
+  </data>
+  <data name="OracleUrlInvalid" xml:space="preserve">
+    <value>Enter an Oracle URL, such as jdbc:oracle:thin:@//localhost:1521/shop.</value>
+  </data>
+  <data name="OracleSecondsRange" xml:space="preserve">
+    <value>Enter seconds from 0 to 86400</value>
+  </data>
+  <data name="PasswordRevealButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Show or hide the password</value>
+  </data>
+  <data name="PasswordRevealButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show or hide the password</value>
+  </data>
+  <data name="OracleTestDiagnostic" xml:space="preserve">
+    <value>Tried {0} {1}:{2} {3} via {4}</value>
+  </data>
+  <data name="OracleUppercaseKeywordsCard.Header" xml:space="preserve">
+    <value>Uppercase Oracle keywords</value>
+  </data>
+  <data name="OracleUppercaseKeywordsCard.Description" xml:space="preserve">
+    <value>Completion and Format Query write Oracle keywords in uppercase, as DataGrip does. Text you type is left as it is.</value>
+  </data>
+  <data name="OracleUppercaseKeywordsSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Uppercase Oracle keywords</value>
+  </data>
   <data name="FileBox.Header" xml:space="preserve">
     <value>File</value>
   </data>

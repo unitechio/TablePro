@@ -47,6 +47,16 @@ public sealed partial class SqlEditor
         {
             _formatting = false;
         }
+        if (OracleUppercaseKeywords && grammar == SqlGrammar.Oracle)
+        {
+            var spans = new SyntaxSpan[formatted.Text.Length];
+            var count = lexer.Tokenize(formatted.Text, spans);
+            formatted = formatted with
+            {
+                Text = KeywordCasing.Uppercase(formatted.Text, spans.AsSpan(0, count), lexer.Roles.Keyword),
+            };
+        }
+
         // Text typed while the format ran wins over the format.
         if (_disposed || Document.Version != version || formatted.Text == whole[start..end])
         {

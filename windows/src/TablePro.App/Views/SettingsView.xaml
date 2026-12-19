@@ -175,6 +175,10 @@
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE943;" /></toolkit:SettingsCard.HeaderIcon>
                 <ToggleSwitch x:Name="FoldingSwitch" x:Uid="FoldingSwitch" AutomationProperties.AutomationId="FoldingSwitch" Toggled="OnFoldingToggled" />
             </toolkit:SettingsCard>
+            <toolkit:SettingsCard x:Uid="OracleUppercaseKeywordsCard" x:Name="OracleUppercaseKeywordsCard">
+                <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8E9;" /></toolkit:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="OracleUppercaseKeywordsSwitch" x:Uid="OracleUppercaseKeywordsSwitch" AutomationProperties.AutomationId="OracleUppercaseKeywordsSwitch" Toggled="OnOracleUppercaseKeywordsToggled" />
+            </toolkit:SettingsCard>
             <toolkit:SettingsCard x:Uid="VimCard" x:Name="VimCard">
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE765;" /></toolkit:SettingsCard.HeaderIcon>
                 <ToggleSwitch x:Name="VimSwitch" x:Uid="VimSwitch" AutomationProperties.AutomationId="VimSwitch" Toggled="OnVimToggled" />

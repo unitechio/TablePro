@@ -145,6 +145,9 @@ public sealed partial class SqlEditor : UserControl, IDisposable
         }
     }
 
+    // Oracle keywords from completion and Format Query in uppercase, as DataGrip writes them; typed text is untouched.
+    public bool OracleUppercaseKeywords { get; set; } = true;
+
     // A scheme id from ColorSchemes.All for each appearance; null or an id no scheme has draws the Windows colors.
     public string? LightColorScheme
     {

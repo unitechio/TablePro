@@ -361,7 +361,7 @@ public sealed partial class SqlEditor
         }
         var popup = _completionPopup;
         var opening = !popup.IsOpen;
-        popup.Show(page, word, ActualTheme);
+        popup.Show(Cased(page), word, ActualTheme);
         if (opening)
         {
             AutomationProperties.GetControlledPeers(this).Add(popup.List);
@@ -392,7 +392,7 @@ public sealed partial class SqlEditor
             try
             {
                 var closest = await Task.Run(() => completion.Rank(word, 1)).ConfigureAwait(true);
-                item = closest.Items.Count > 0 ? closest.Items[0] : null;
+                item = closest.Items.Count > 0 ? Cased(closest).Items[0] : null;
             }
             catch (ObjectDisposedException)
             {
@@ -427,6 +427,28 @@ public sealed partial class SqlEditor
                 _model.ReplaceRange(start, end, text);
             }
         });
+    }
+
+    // The core cases a keyword for the word typed; an Oracle tab writes it uppercase instead, as DataGrip does.
+    private CompletionPage Cased(CompletionPage page)
+    {
+        if (!OracleUppercaseKeywords || _lexer is not CoreSqlLexer { Grammar: SqlGrammar.Oracle })
+        {
+            return page;
+        }
+
+        return page with
+        {
+            Items = page.Items
+                .Select(item => item.Kind == CompletionKind.Keyword
+                    ? item with
+                    {
+                        Label = item.Label.ToUpperInvariant(),
+                        InsertText = item.InsertText.ToUpperInvariant(),
+                    }
+                    : item)
+                .ToList(),
+        };
     }
 
     private (int From, string Text) CompletionContext(int caret)

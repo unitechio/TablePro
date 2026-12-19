@@ -35,6 +35,7 @@ public static class SettingsCatalog
                 ("wordWrap", settings.WordWrap),
                 ("highlightCurrentStatement", settings.HighlightCurrentStatement),
                 ("codeFolding", settings.CodeFolding),
+                ("oracleUppercaseKeywords", settings.OracleUppercaseKeywords),
                 ("vimMode", settings.VimMode)),
             "dataGrid" => Options(
                 ("nullDisplay", settings.NullDisplay),
@@ -101,6 +102,8 @@ public static class SettingsCatalog
                     read.Bool(
                         "highlightCurrentStatement", now.HighlightCurrentStatement, fresh.HighlightCurrentStatement),
                 CodeFolding = read.Bool("codeFolding", now.CodeFolding, fresh.CodeFolding),
+                OracleUppercaseKeywords =
+                    read.Bool("oracleUppercaseKeywords", now.OracleUppercaseKeywords, fresh.OracleUppercaseKeywords),
                 VimMode = read.Bool("vimMode", now.VimMode, fresh.VimMode),
             },
             "dataGrid" => now with

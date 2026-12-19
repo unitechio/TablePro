@@ -95,6 +95,9 @@ public sealed record AppSettings
 
     public bool CodeFolding { get; set; } = true;
 
+    // Oracle keywords from completion and Format Query in uppercase, as DataGrip writes them.
+    public bool OracleUppercaseKeywords { get; set; } = true;
+
     // Vim's modes and keys in the SQL editor, off as on macOS.
     public bool VimMode { get; set; }
 
