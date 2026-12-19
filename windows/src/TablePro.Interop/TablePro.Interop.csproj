@@ -72,8 +72,6 @@
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepositoryRoot)windows/scripts/build-hana.ps1&quot; -Architecture $(HanaArchitecture)" />
   </Target>
 
-  </Target>
-
   <!-- Cargo reports its own errors and exits non-zero; its output is not MSBuild's error format. -->
   <Target Name="BuildCore" BeforeTargets="BeforeBuild" Condition="'$(SkipCoreBuild)' != 'true'">
     <Error Condition="'$(CargoTriple)' == ''" Text="No Rust target is known for the runtime identifier '$(CoreRuntimeIdentifier)'." />
