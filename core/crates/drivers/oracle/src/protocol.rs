@@ -580,18 +580,26 @@ impl Session {
                 .map_err(map_error)?;
         }
         // SYS_CONTEXT works for every role, including SYSDBA on a
-        // closed database where V$ views may not answer.
+        // closed database where V$ views may not answer. There is no
+        // DB_VERSION USERENV parameter (ORA-02003); the banner comes
+        // from V$VERSION and stays optional for the same reason.
         let row = self
             .connection
             .query_row(
-                "SELECT SYS_CONTEXT('USERENV','CURRENT_SCHEMA'), SYS_CONTEXT('USERENV','SID'), SYS_CONTEXT('USERENV','DB_VERSION') FROM DUAL",
+                "SELECT SYS_CONTEXT('USERENV','CURRENT_SCHEMA'), SYS_CONTEXT('USERENV','SID') FROM DUAL",
                 &[],
             )
             .map_err(map_error)?;
         let text = |index: usize| row.get::<Option<String>>(index).ok().flatten().unwrap_or_default();
+        let server_version = self
+            .connection
+            .query_row("SELECT BANNER FROM V$VERSION WHERE ROWNUM = 1", &[])
+            .ok()
+            .and_then(|row| row.get::<Option<String>>(0).ok().flatten())
+            .unwrap_or_default();
         Ok(SessionInfo {
             current_schema: text(0),
-            server_version: text(2),
+            server_version,
         })
     }
 
