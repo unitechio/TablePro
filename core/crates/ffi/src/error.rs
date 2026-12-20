@@ -376,9 +376,21 @@ fn server_message(error: &DriverError) -> Option<ServerMessage> {
         DriverError::Auth {
             diagnostics: Some(diagnostics),
         } => diagnostics,
+        DriverError::ReadOnly(tablepro_core::ReadOnlyRefusal::ServerRejected(diagnostics)) => diagnostics,
         // The variant keeps only the name, which an app shows after its
         // own sentence for the code, as it does the server's words.
         DriverError::DatabaseNotFound { database } => return Some(named_only(database)),
+        // Detail the app cannot word from the code alone: without it
+        // these reach the user as a bare "something went wrong", and
+        // the driver's own words are the only clue what to fix.
+        DriverError::Protocol(detail) | DriverError::IntegratedAuth(detail) | DriverError::Tls { detail, .. } => {
+            return Some(named_only(detail));
+        }
+        DriverError::Decode { column, detail } => {
+            return Some(named_only(&format!("{column}: {detail}")));
+        }
+        DriverError::Transport(transport) => return Some(named_only(&transport.to_string())),
+        DriverError::Config(config) => return Some(named_only(&config.to_string())),
         _ => return None,
     };
     Some(ServerMessage {
@@ -746,6 +758,39 @@ mod tests {
         assert_eq!(server.message, "no such table: nope");
         assert_eq!(server.code.as_deref(), Some("1"));
         assert_eq!(server.position, Some(15));
+    }
+
+    #[test]
+    fn a_protocol_error_carries_the_driver_s_words_for_the_app() {
+        let info = info(DriverError::Protocol("Oracle thin driver: ORA-12541: TNS:no listener".to_owned()).into());
+
+        assert_eq!(info.code, "driver.protocol");
+        let server = info.server.expect("the driver's detail");
+        assert_eq!(server.message, "Oracle thin driver: ORA-12541: TNS:no listener");
+    }
+
+    #[test]
+    fn tls_and_decode_details_reach_the_app_too() {
+        let tls = info(
+            DriverError::Tls {
+                failure: TlsFailure::Other,
+                detail: "handshake rejected".to_owned(),
+            }
+            .into(),
+        );
+        let decode = info(
+            DriverError::Decode {
+                column: "AMOUNT".to_owned(),
+                detail: "not a number".to_owned(),
+            }
+            .into(),
+        );
+
+        assert_eq!(tls.server.expect("the TLS detail").message, "handshake rejected");
+        assert_eq!(
+            decode.server.expect("the decode detail").message,
+            "AMOUNT: not a number"
+        );
     }
 
     #[test]

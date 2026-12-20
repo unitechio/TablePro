@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -9,6 +10,7 @@ using Microsoft.Windows.Storage.Pickers;
 using TablePro.App.Model;
 using TablePro.App.Services;
 using TablePro.Interop;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using Windows.System;
 
@@ -506,8 +508,24 @@ public sealed partial class ConnectionFormWindow : Window
         }
     }
 
+    // A driver message can quote back what it was given; the passwords
+    // typed here never reach the status line or its tooltip.
+    private string Redacted(string text)
+    {
+        foreach (var secret in new[] { PasswordInput.Password, SshPasswordInput.Password })
+        {
+            if (!string.IsNullOrEmpty(secret))
+            {
+                text = text.Replace(secret, "••••••", StringComparison.Ordinal);
+            }
+        }
+
+        return text;
+    }
+
     private void SetStatus(string text, bool? success)
     {
+        text = Redacted(text);
         OracleDiagnosticText.Visibility = Visibility.Collapsed;
         _remedy = null;
         TlsRemedyButton.Visibility = Visibility.Collapsed;
@@ -519,6 +537,35 @@ public sealed partial class ConnectionFormWindow : Window
             null => "FormNeutralTextStyle",
         }];
         ToolTipService.SetToolTip(StatusText, string.IsNullOrEmpty(text) ? null : text);
+        CopyStatusButton.Content = Strings.Get("CopyStatus");
+        CopyStatusButton.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // The whole test result, diagnostic included, for pasting into a
+    // report; the status line is already redacted, and this redacts
+    // again so nothing typed here can ride along.
+    private async void OnCopyStatus(object sender, RoutedEventArgs e)
+    {
+        var parts = new[] { StatusText.Text, OracleDiagnosticText.Text }
+            .Where(part => !string.IsNullOrEmpty(part));
+        var package = new DataPackage();
+        package.SetText(Redacted(string.Join(Environment.NewLine, parts)));
+        try
+        {
+            Clipboard.SetContent(package);
+            Clipboard.Flush();
+        }
+        catch (COMException)
+        {
+            return;
+        }
+
+        CopyStatusButton.Content = Strings.Get("StatusCopied");
+        await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(true);
+        if (CopyStatusButton.Content as string == Strings.Get("StatusCopied"))
+        {
+            CopyStatusButton.Content = Strings.Get("CopyStatus");
+        }
     }
 
     private void SetFailure(CoreError error)
@@ -526,6 +573,11 @@ public sealed partial class ConnectionFormWindow : Window
         var message = error.TlsFailure is { } failure
             ? Strings.Get("TlsFailure_" + failure)
             : string.Empty;
+        if (!string.IsNullOrEmpty(message) && !string.IsNullOrEmpty(error.Server?.Message))
+        {
+            message = Strings.Format("ErrorWithServerMessage", message, error.Server.Message);
+        }
+
         SetStatus(string.IsNullOrEmpty(message) ? Strings.Error(error) : message, false);
         _remedy = error.TlsFailure is { } tlsFailure
             ? TlsRemedies.For(tlsFailure, _engine?.ShowsServerName(SshSwitch.IsOn) == true)
@@ -1017,8 +1069,8 @@ public sealed partial class ConnectionFormWindow : Window
                 : string.Empty,
             _ => draft.Database.Trim(),
         };
-        OracleDiagnosticText.Text = Strings.Format(
-            "OracleTestDiagnostic", draft.OracleType, record.Host, record.Port, target, draft.OracleDriver);
+        OracleDiagnosticText.Text = Redacted(Strings.Format(
+            "OracleTestDiagnostic", draft.OracleType, record.Host, record.Port, target, draft.OracleDriver));
         OracleDiagnosticText.Visibility = Visibility.Visible;
     }
 

@@ -48,7 +48,10 @@ internal static class Strings
         };
     }
 
-    // A code with no wording here falls back to the server's own message, then a general one.
+    // A code with no wording here falls back to the server's own message,
+    // then the core's message, then a general one. The core's message is
+    // the only detail some driver errors carry, and a bare code leaves
+    // nothing to act on.
     public static string Error(CoreError error)
     {
         ArgumentNullException.ThrowIfNull(error);
@@ -57,11 +60,20 @@ internal static class Strings
             var text = Get("Error_" + error.Codes[index].Replace('.', '_'));
             if (!string.IsNullOrEmpty(text))
             {
-                return error.Server is { } server ? Format("ErrorWithServerMessage", text, server.Message) : text;
+                return error.Server is { } server && !string.IsNullOrEmpty(server.Message)
+                    ? Format("ErrorWithServerMessage", text, server.Message)
+                    : text;
             }
         }
 
-        return error.Server?.Message ?? Format("Error_Unknown", error.Code);
+        if (!string.IsNullOrEmpty(error.Server?.Message))
+        {
+            return error.Server.Message;
+        }
+
+        return !string.IsNullOrEmpty(error.Message) && error.Message != error.Code
+            ? error.Message
+            : Format("Error_Unknown", error.Code);
     }
 
     public static string Error(Exception exception) => exception switch

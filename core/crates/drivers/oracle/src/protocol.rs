@@ -1240,6 +1240,16 @@ pub(crate) fn ora_code(error: &DriverError) -> Option<i64> {
     }
 }
 
+/// The app shows the message as it came and may not show the code
+/// beside it, so the ORA number travels inside the message.
+fn ora_message(code: i64, message: &str) -> String {
+    if code == 0 || message.starts_with("ORA-") {
+        message.to_owned()
+    } else {
+        format!("ORA-{code:05}: {message}")
+    }
+}
+
 fn map_error(error: oracledb::Error) -> DriverError {
     use oracledb::ErrorKind;
     match error.kind() {
@@ -1249,7 +1259,7 @@ fn map_error(error: oracledb::Error) -> DriverError {
                 code: (code != 0).then_some(ServerCode::Oracle {
                     code: i32::try_from(code).unwrap_or(0),
                 }),
-                message: db_error.message().to_owned(),
+                message: ora_message(code, db_error.message()),
                 position: u32::try_from(db_error.offset()).ok().filter(|offset| *offset > 0),
                 ..ServerDiagnostics::default()
             };
@@ -1548,6 +1558,19 @@ mod tests {
             config.describe(),
             "thin driver, host db.example port 15211, SID portal1"
         );
+    }
+
+    #[test]
+    fn an_ora_message_keeps_its_number() {
+        assert_eq!(
+            ora_message(2003, "invalid USERENV parameter"),
+            "ORA-02003: invalid USERENV parameter"
+        );
+        assert_eq!(
+            ora_message(2003, "ORA-02003: invalid USERENV parameter"),
+            "ORA-02003: invalid USERENV parameter"
+        );
+        assert_eq!(ora_message(0, "no code"), "no code");
     }
 
     #[test]

@@ -998,6 +998,18 @@
   <data name="TestButton.Content" xml:space="preserve">
     <value>Test</value>
   </data>
+  <data name="CopyStatusButton.Content" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="CopyStatusButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Copy the test result message</value>
+  </data>
+  <data name="CopyStatus" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="StatusCopied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
   <data name="ConnectButton.Content" xml:space="preserve">
     <value>Connect</value>
   </data>
@@ -1430,6 +1442,21 @@
   </data>
   <data name="Error_driver_read_only" xml:space="preserve">
     <value>This connection is read only.</value>
+  </data>
+  <data name="Error_driver_protocol" xml:space="preserve">
+    <value>The driver couldn't complete the connection:</value>
+  </data>
+  <data name="Error_driver_decode" xml:space="preserve">
+    <value>A value couldn't be read:</value>
+  </data>
+  <data name="Error_driver_integrated_auth" xml:space="preserve">
+    <value>Integrated authentication failed:</value>
+  </data>
+  <data name="Error_driver_editor_session_busy" xml:space="preserve">
+    <value>The editor session is already running a statement.</value>
+  </data>
+  <data name="Error_driver_file_exists" xml:space="preserve">
+    <value>A file is already there.</value>
   </data>
   <data name="Error_transport_name_resolution" xml:space="preserve">
     <value>The host name couldn't be found.</value>
