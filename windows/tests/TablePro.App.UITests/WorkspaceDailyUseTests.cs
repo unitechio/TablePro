@@ -49,9 +49,8 @@ public sealed partial class ShellTests
         app.Click(app.Find("Engine_sqlite", form), () => app.TryFind("FileBox", form) is not null, form);
         app.Find("FileBox", form).AsTextBox().Text = database;
         app.Find("NameBox", form).AsTextBox().Text = "Orders";
-        app.Click(app.Find("AppearanceExpander", form), () => app.TryFind("ColorBox", form) is { IsOffscreen: false }, form);
         app.Find("ColorBox", form).AsComboBox().Select("Red");
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
         app.FindByName("Album", app.Find("ObjectTree"));
 
@@ -158,7 +157,7 @@ public sealed partial class ShellTests
         app.Find("UserBox", form).AsTextBox().Text = "tablepro_ssh";
         app.Find("DatabaseBox", form).AsTextBox().Text = "tablepro_ssh";
         app.Find("PasswordInput", form).Patterns.Value.Pattern.SetValue(SshTestEnvironment.DatabasePassword);
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
         app.FindByName("ssh_proof", app.Find("ObjectTree"));
         Assert.Equal("Database: tablepro_ssh", app.Find("DatabaseButton").Name);
@@ -198,7 +197,7 @@ public sealed partial class ShellTests
         app.Find("NameBox", form).AsTextBox().Text = "Redis";
         app.Find("HostBox", form).AsTextBox().Text = "127.0.0.1";
         app.Find("PortBox", form).AsTextBox().Text = port;
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
         // Saved with no database, the connection is in the one the server lists as the login's.
         Assert.True(Retry.WhileFalse(

@@ -23,7 +23,7 @@ public sealed partial class ShellTests
         app.Find("UserBox", form).AsTextBox().Text = "tablepro_ssh";
         app.Find("DatabaseBox", form).AsTextBox().Text = "tablepro_ssh";
         app.Find("PasswordInput", form).Patterns.Value.Pattern.SetValue(SshTestEnvironment.DatabasePassword);
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
         app.FindByName("ssh_proof", app.Find("ObjectTree"));
 

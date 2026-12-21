@@ -25,6 +25,7 @@ public sealed partial class ShellTests
             throwOnTimeout: false).Success);
         app.Screenshot("31-sql-server-authentication", form);
 
+        app.Click(app.Find("FormTabSshSsl", form), () => app.TryFind("SshExpander", form) is { IsOffscreen: false }, form);
         var tls = app.Find("TlsModeBox", form).AsComboBox();
         tls.Focus();
         tls.Select("Strict (TDS 8.0), verify the certificate and host");
@@ -33,13 +34,15 @@ public sealed partial class ShellTests
         app.Find("ServerNameBox", form).AsTextBox().Text = "db.example.com";
         app.Find("ServerNameBox", form).Focus();
         app.Screenshot("32-sql-server-strict", form);
-        app.Find("SaveButton", form).AsButton().Invoke();
+        app.Find("ApplyButton", form).AsButton().Invoke();
+        app.Find("CancelButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
 
         app.RightClick(app.FindByNamePrefix("Strict SQL Server,", app.Find("ConnectionTree")));
         app.FindMenuItem("Edit...").Patterns.Invoke.Pattern.Invoke();
         var edit = app.WaitForWindow("Edit connection");
         Assert.Equal("Windows authentication", app.Find("AuthBox", edit).AsComboBox().SelectedItem?.Text);
+        app.Click(app.Find("FormTabSshSsl", edit), () => app.TryFind("SshExpander", edit) is { IsOffscreen: false }, edit);
         Assert.Equal("Strict (TDS 8.0), verify the certificate and host", app.Find("TlsModeBox", edit).AsComboBox().SelectedItem?.Text);
         ExpandTlsSettings(app, edit);
         Assert.Equal("db.example.com", app.Find("ServerNameBox", edit).AsTextBox().Text);
@@ -54,6 +57,7 @@ public sealed partial class ShellTests
         app.Click(app.Find("NewConnectionCard"), () => app.HasWindow("New connection"));
         var form = app.WaitForWindow("New connection");
         app.Click(app.Find("Engine_postgres", form), () => app.TryFind("HostBox", form) is not null, form);
+        app.Click(app.Find("FormTabSshSsl", form), () => app.TryFind("SshExpander", form) is { IsOffscreen: false }, form);
         var tls = app.Find("TlsModeBox", form).AsComboBox();
         tls.Focus();
         tls.Expand();
@@ -70,6 +74,7 @@ public sealed partial class ShellTests
         app.Click(app.Find("NewConnectionCard"), () => app.HasWindow("New connection"));
         var form = app.WaitForWindow("New connection");
         app.Click(app.Find("Engine_postgres", form), () => app.TryFind("HostBox", form) is not null, form);
+        app.Click(app.Find("FormTabSshSsl", form), () => app.TryFind("SshExpander", form) is { IsOffscreen: false }, form);
         Assert.Equal("Preferred, any certificate", app.Find("TlsModeBox", form).AsComboBox().SelectedItem?.Text);
         // Prefer checks no certificate, so the CA file row stays hidden and the client certificate shows.
         ExpandTlsSettings(app, form, "ClientCertificateBox");
@@ -80,6 +85,7 @@ public sealed partial class ShellTests
         app.Click(app.Find("NewConnectionCard"), () => app.HasWindow("New connection"));
         form = app.WaitForWindow("New connection");
         app.Click(app.Find("Engine_mssql", form), () => app.TryFind("HostBox", form) is not null, form);
+        app.Click(app.Find("FormTabSshSsl", form), () => app.TryFind("SshExpander", form) is { IsOffscreen: false }, form);
         Assert.Equal(
             "Required, verify the certificate and host",
             app.Find("TlsModeBox", form).AsComboBox().SelectedItem?.Text);

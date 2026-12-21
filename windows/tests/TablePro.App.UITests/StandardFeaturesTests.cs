@@ -71,6 +71,7 @@ public sealed partial class ShellTests
         var form = app.WaitForWindow("New connection");
         app.Click(app.Find("Engine_postgres", form), () => app.TryFind("HostBox", form) is not null, form);
         app.Find("NameBox", form).AsTextBox().Text = "Behind bastions";
+        app.Click(app.Find("FormTabSshSsl", form), () => app.TryFind("SshExpander", form) is { IsOffscreen: false }, form);
         app.Find("SshSwitch", form).AsToggleButton().Toggle();
         Assert.True(Retry.WhileFalse(
             () => app.TryFind("SshHostBox", form) is { IsOffscreen: false },
@@ -80,7 +81,7 @@ public sealed partial class ShellTests
         var jumps = app.Find("SshJumpHostsBox", form).AsTextBox();
 
         jumps.Text = "jump1,,jump2";
-        app.Find("SaveButton", form).AsButton().Invoke();
+        app.Find("ApplyButton", form).AsButton().Invoke();
         Assert.True(Retry.WhileFalse(
             () => app.Find("SshJumpHostsBox", form).Properties.FullDescription.ValueOrDefault is { Length: > 0 },
             AppSession.Wait,
@@ -90,12 +91,14 @@ public sealed partial class ShellTests
         jumps.Text = "ops@jump1:2200, jump2";
         app.Find("SshJumpHostsBox", form).Focus();
         app.Screenshot("123-jump-hosts", form);
-        app.Find("SaveButton", form).AsButton().Invoke();
+        app.Find("ApplyButton", form).AsButton().Invoke();
+        app.Find("CancelButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
 
         app.RightClick(app.FindByNamePrefix("Behind bastions,", app.Find("ConnectionTree")));
         app.FindMenuItem("Edit...").Patterns.Invoke.Pattern.Invoke();
         var edit = app.WaitForWindow("Edit connection");
+        app.Click(app.Find("FormTabSshSsl", edit), () => app.TryFind("SshExpander", edit) is { IsOffscreen: false }, edit);
         Assert.Equal("ops@jump1:2200, jump2", app.Find("SshJumpHostsBox", edit).AsTextBox().Text);
         app.Find("CancelButton", edit).AsButton().Invoke();
     }

@@ -65,7 +65,7 @@ public sealed partial class ShellTests
             app.Find("FileBox", form).AsTextBox().Text = database;
             app.Find("NameBox", form).AsTextBox().Text = "Chinook copy";
             app.Screenshot("03-form-details", form);
-            app.Find("ConnectButton", form).AsButton().Invoke();
+            app.Find("OkButton", form).AsButton().Invoke();
             app.WaitForClose("New connection");
 
             var tree = app.Find("ObjectTree");
@@ -176,7 +176,7 @@ public sealed partial class ShellTests
         app.Find("HostBox", form).AsTextBox().Text = "127.0.0.1";
         app.Find("PortBox", form).AsTextBox().Text = "1";
         app.Find("UserBox", form).AsTextBox().Text = "nobody";
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
 
         app.Find("FailureBar");
@@ -203,7 +203,7 @@ public sealed partial class ShellTests
         // A documentation address that drops packets, so the connect waits until cancelled.
         app.Find("HostBox", form).AsTextBox().Text = "192.0.2.1";
         app.Find("NameBox", form).AsTextBox().Text = "Unreachable";
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
 
         var cancel = app.Find("CancelConnectButton");

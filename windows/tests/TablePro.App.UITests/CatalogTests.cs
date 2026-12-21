@@ -150,7 +150,7 @@ public sealed partial class ShellTests
         var timeout = OpenConnectTimeout(app, form);
 
         timeout.Text = "0";
-        app.Find("SaveButton", form).AsButton().Invoke();
+        app.Find("ApplyButton", form).AsButton().Invoke();
         Assert.True(Retry.WhileFalse(
             () => app.Find("ConnectTimeoutBox", form).Properties.FullDescription.ValueOrDefault == "Enter 1 to 600 seconds",
             AppSession.Wait,
@@ -158,7 +158,8 @@ public sealed partial class ShellTests
         app.Screenshot("266-connect-timeout-refused", form);
 
         timeout.Text = "45";
-        app.Find("SaveButton", form).AsButton().Invoke();
+        app.Find("ApplyButton", form).AsButton().Invoke();
+        app.Find("CancelButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
 
         app.RightClick(app.FindByNamePrefix("Slow link,", app.Find("ConnectionTree")));
@@ -209,7 +210,7 @@ public sealed partial class ShellTests
         app.Find("UserBox", form).AsTextBox().Text = "tablepro_ssh";
         app.Find("DatabaseBox", form).AsTextBox().Text = "tablepro_ssh";
         app.Find("PasswordInput", form).Patterns.Value.Pattern.SetValue(SshTestEnvironment.DatabasePassword);
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
         var tree = app.Find("ObjectTree");
         app.FindByName("ssh_proof", tree);
@@ -255,12 +256,13 @@ public sealed partial class ShellTests
     // A second click folds the expander, and on a server's form its cards open past the fold, realized only in view.
     private static TextBox OpenConnectTimeout(AppSession app, Window form)
     {
+        app.Click(app.Find("FormTabOptions", form), () => app.TryFind("OptionsExpander", form) is { IsOffscreen: false }, form);
         var header = app.Find("OptionsExpander", form)
             .FindAllDescendants(condition => condition.ByControlType(ControlType.Button))
             .FirstOrDefault(button => button.Patterns.ExpandCollapse.IsSupported);
         Assert.NotNull(header);
         header.Patterns.ExpandCollapse.Pattern.Expand();
-        var page = app.Find("DetailsPage", form).Patterns.Scroll.Pattern;
+        var page = app.Find("FormScroll", form).Patterns.Scroll.Pattern;
         // The page grows while the cards open, so its end moves until they have.
         Assert.True(
             Retry.WhileFalse(

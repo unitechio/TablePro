@@ -17,6 +17,32 @@
             <Style x:Key="FormNeutralTextStyle" TargetType="TextBlock">
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             </Style>
+            <!-- DataGrip's form density: 13px labels in a fixed left column, 32px fields. -->
+            <Style x:Key="FormLabelStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            </Style>
+            <Style x:Key="FormNoteStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="FormTextBoxStyle" TargetType="TextBox">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="MinHeight" Value="32" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="FormPasswordBoxStyle" TargetType="PasswordBox">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="MinHeight" Value="32" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="FormComboBoxStyle" TargetType="ComboBox">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="MinHeight" Value="32" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
             <CollectionViewSource x:Name="EngineSource" IsSourceGrouped="True" ItemsPath="Items" />
         </Grid.Resources>
         <Grid.RowDefinitions>
@@ -100,262 +126,446 @@
             </GridView>
         </Grid>
 
-        <ScrollViewer x:Name="DetailsPage" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" AutomationProperties.AutomationId="DetailsPage">
-            <StackPanel MaxWidth="760" Margin="24,8,24,24" Spacing="12">
-                <Grid ColumnSpacing="12">
+        <!-- DataGrip's Data Sources layout: name row, tabs, one panel per tab. -->
+        <Grid x:Name="DetailsPage" Grid.Row="1" Visibility="Collapsed" AutomationProperties.AutomationId="DetailsPage">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid Padding="20,10,20,0" ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="128" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid VerticalAlignment="Center" ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Viewbox Width="24" Height="24">
+                    <Viewbox Width="18" Height="18" VerticalAlignment="Center">
                         <ContentPresenter x:Name="EngineIcon" />
                     </Viewbox>
-                    <TextBlock x:Name="EngineText" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <HyperlinkButton x:Uid="ChangeEngineButton" x:Name="ChangeEngineButton" Grid.Column="2" Click="OnChangeEngine" />
+                    <TextBlock x:Uid="FormNameLabel" Grid.Column="1" Style="{StaticResource FormLabelStyle}" />
                 </Grid>
+                <TextBox x:Uid="NameBox" x:Name="NameBox" Grid.Column="1" AutomationProperties.AutomationId="NameBox" Style="{StaticResource FormTextBoxStyle}" />
+                <ComboBox x:Name="ColorBox" x:Uid="ColorBox" Grid.Column="2" AutomationProperties.AutomationId="ColorBox" SelectionChanged="OnSummaryChanged" Style="{StaticResource FormComboBoxStyle}" />
+                <HyperlinkButton x:Uid="AddCommentButton" x:Name="AddCommentButton" Grid.Column="3" VerticalAlignment="Center" AutomationProperties.AutomationId="AddCommentButton" IsEnabled="False" />
+            </Grid>
 
-                <TextBox x:Uid="NameBox" x:Name="NameBox" AutomationProperties.AutomationId="NameBox" />
+            <Grid
+                Grid.Row="1"
+                Margin="0,8,0,0"
+                Padding="12,0,20,0"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1"
+                ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <SelectorBar x:Name="FormTabs" AutomationProperties.AutomationId="FormTabs" SelectionChanged="OnFormTabChanged">
+                    <SelectorBarItem x:Uid="FormTabGeneral" x:Name="FormTabGeneral" AutomationProperties.AutomationId="FormTabGeneral" IsSelected="True" />
+                    <SelectorBarItem x:Uid="FormTabOptions" x:Name="FormTabOptions" AutomationProperties.AutomationId="FormTabOptions" />
+                    <SelectorBarItem x:Uid="FormTabSshSsl" x:Name="FormTabSshSsl" AutomationProperties.AutomationId="FormTabSshSsl" />
+                    <SelectorBarItem x:Uid="FormTabSchemas" x:Name="FormTabSchemas" AutomationProperties.AutomationId="FormTabSchemas" />
+                    <SelectorBarItem x:Uid="FormTabAdvanced" x:Name="FormTabAdvanced" AutomationProperties.AutomationId="FormTabAdvanced" />
+                </SelectorBar>
+                <HyperlinkButton x:Uid="SaveAsTemplateButton" x:Name="SaveAsTemplateButton" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AutomationId="SaveAsTemplateButton" IsEnabled="False" />
+            </Grid>
 
-                <StackPanel x:Name="NetworkFields" Spacing="12">
-                    <Grid x:Name="HostPortGrid" ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="128" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Uid="HostBox" x:Name="HostBox" VerticalAlignment="Top" AutomationProperties.AutomationId="HostBox" TextChanged="OnOracleFieldsChanged" />
-                        <TextBox x:Uid="PortBox" x:Name="PortBox" Grid.Column="1" VerticalAlignment="Top" AutomationProperties.AutomationId="PortBox" InputScope="Number" TextChanged="OnPortChanged" />
-                    </Grid>
-                    <ComboBox x:Name="AuthBox" x:Uid="AuthBox" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="AuthBox" SelectionChanged="OnAuthChanged">
-                        <ComboBoxItem x:Uid="AuthPassword" Tag="Password" />
-                        <ComboBoxItem x:Uid="AuthIntegrated" Tag="Integrated" />
-                    </ComboBox>
-                    <TextBox x:Uid="UserBox" x:Name="UserBox" AutomationProperties.AutomationId="UserBox" />
-                    <Grid x:Name="PasswordGrid" ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <PasswordBox x:Uid="PasswordInput" x:Name="PasswordInput" AutomationProperties.AutomationId="PasswordInput" PasswordRevealMode="Hidden" />
-                        <Button x:Uid="PasswordRevealButton" x:Name="PasswordRevealButton" Grid.Column="1" Margin="0,28,0,0" VerticalAlignment="Top" AutomationProperties.AutomationId="PasswordRevealButton" Click="OnPasswordReveal">
-                            <FontIcon x:Name="PasswordRevealIcon" Glyph="&#xE890;" />
-                        </Button>
-                    </Grid>
-                    <TextBox x:Uid="DatabaseBox" x:Name="DatabaseBox" AutomationProperties.AutomationId="DatabaseBox" TextChanged="OnOracleFieldsChanged" />
-                    <!-- Oracle's DataGrip-style section: type, driver and options the spec in the database field keeps. -->
-                    <StackPanel x:Name="OraclePanel" Spacing="12" Visibility="Collapsed">
-                        <ComboBox x:Uid="OracleTypeBox" x:Name="OracleTypeBox" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="OracleTypeBox" SelectionChanged="OnOracleTypeChanged">
-                            <ComboBoxItem x:Uid="OracleTypeSid" Tag="Sid" />
-                            <ComboBoxItem x:Uid="OracleTypeService" Tag="Service" />
-                            <ComboBoxItem x:Uid="OracleTypeTns" Tag="Tns" />
-                            <ComboBoxItem x:Uid="OracleTypeLong" Tag="LongForm" />
-                            <ComboBoxItem x:Uid="OracleTypeUrl" Tag="Url" />
-                        </ComboBox>
-                        <TextBox x:Uid="OracleSidBox" x:Name="OracleSidBox" AutomationProperties.AutomationId="OracleSidBox" TextChanged="OnOracleFieldsChanged" Visibility="Collapsed" />
-                        <Grid x:Name="OracleTnsGrid" ColumnSpacing="8" Visibility="Collapsed">
+            <ScrollViewer x:Name="FormScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AutomationProperties.AutomationId="FormScroll">
+                <Grid Margin="20,16,20,20">
+                    <!-- General -->
+                    <StackPanel x:Name="GeneralPanel" Spacing="12">
+                        <Grid ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="128" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                        <TextBlock x:Uid="FormDriverLabel" Style="{StaticResource FormLabelStyle}" />
+                        <ComboBox
+                            x:Uid="EngineDriverBox"
+                            x:Name="EngineDriverBox"
+                            Grid.Column="1"
+                            Grid.ColumnSpan="3"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="EngineDriverBox"
+                            SelectionChanged="OnEngineDriverChanged"
+                            Style="{StaticResource FormComboBoxStyle}" />
+                        </Grid>
+
+                        <Grid x:Name="NetworkFields" ColumnSpacing="10" RowSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="128" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="168" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Uid="OracleTnsAliasBox" x:Name="OracleTnsAliasBox" AutomationProperties.AutomationId="OracleTnsAliasBox" TextChanged="OnOracleFieldsChanged" />
-                            <Button x:Uid="OracleTnsImportButton" x:Name="OracleTnsImportButton" Grid.Column="1" Margin="0,28,0,0" VerticalAlignment="Top" AutomationProperties.AutomationId="OracleTnsImportButton" Click="OnImportTnsNames" />
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock x:Uid="FormConnectionTypeLabel" x:Name="ConnectionTypeLabel" Grid.Row="0" Style="{StaticResource FormLabelStyle}" Visibility="Collapsed" />
+                            <ComboBox
+                                x:Uid="OracleTypeBox"
+                                x:Name="OracleTypeBox"
+                                Grid.Row="0"
+                                Grid.Column="1"
+                                Width="200"
+                                HorizontalAlignment="Left"
+                                AutomationProperties.AutomationId="OracleTypeBox"
+                                SelectionChanged="OnOracleTypeChanged"
+                                Style="{StaticResource FormComboBoxStyle}"
+                                Visibility="Collapsed">
+                                <ComboBoxItem x:Uid="OracleTypeSid" Tag="Sid" />
+                                <ComboBoxItem x:Uid="OracleTypeService" Tag="Service" />
+                                <ComboBoxItem x:Uid="OracleTypeTns" Tag="Tns" />
+                                <ComboBoxItem x:Uid="OracleTypeLong" Tag="LongForm" />
+                                <ComboBoxItem x:Uid="OracleTypeUrl" Tag="Url" />
+                            </ComboBox>
+
+                            <TextBlock x:Uid="FormHostLabel" x:Name="HostLabel" Grid.Row="1" Style="{StaticResource FormLabelStyle}" />
+                            <TextBox x:Uid="HostBox" x:Name="HostBox" Grid.Row="1" Grid.Column="1" AutomationProperties.AutomationId="HostBox" Style="{StaticResource FormTextBoxStyle}" TextChanged="OnOracleFieldsChanged" />
+                            <TextBlock x:Uid="FormPortLabel" x:Name="PortLabel" Grid.Row="1" Grid.Column="2" Style="{StaticResource FormLabelStyle}" />
+                            <TextBox x:Uid="PortBox" x:Name="PortBox" Grid.Row="1" Grid.Column="3" AutomationProperties.AutomationId="PortBox" InputScope="Number" Style="{StaticResource FormTextBoxStyle}" TextChanged="OnPortChanged" />
+
+                            <TextBlock x:Name="TargetLabel" Grid.Row="2" Style="{StaticResource FormLabelStyle}" />
+                            <Grid x:Name="TargetGrid" Grid.Row="2" Grid.Column="1">
+                                <TextBox x:Uid="DatabaseBox" x:Name="DatabaseBox" AutomationProperties.AutomationId="DatabaseBox" Style="{StaticResource FormTextBoxStyle}" TextChanged="OnOracleFieldsChanged" />
+                                <TextBox x:Uid="OracleSidBox" x:Name="OracleSidBox" AutomationProperties.AutomationId="OracleSidBox" Style="{StaticResource FormTextBoxStyle}" TextChanged="OnOracleFieldsChanged" Visibility="Collapsed" />
+                                <Grid x:Name="OracleTnsGrid" ColumnSpacing="8" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Uid="OracleTnsAliasBox" x:Name="OracleTnsAliasBox" AutomationProperties.AutomationId="OracleTnsAliasBox" Style="{StaticResource FormTextBoxStyle}" TextChanged="OnOracleFieldsChanged" />
+                                    <Button x:Uid="OracleTnsImportButton" x:Name="OracleTnsImportButton" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AutomationId="OracleTnsImportButton" Click="OnImportTnsNames" />
+                                </Grid>
+                            </Grid>
+                            <TextBlock x:Uid="FormDriverChoiceLabel" x:Name="OracleDriverLabel" Grid.Row="2" Grid.Column="2" Style="{StaticResource FormLabelStyle}" Visibility="Collapsed" />
+                            <ComboBox
+                                x:Uid="OracleDriverBox"
+                                x:Name="OracleDriverBox"
+                                Grid.Row="2"
+                                Grid.Column="3"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="OracleDriverBox"
+                                SelectionChanged="OnOracleDriverChanged"
+                                Style="{StaticResource FormComboBoxStyle}"
+                                Visibility="Collapsed">
+                                <ComboBoxItem x:Uid="OracleDriverThin" Tag="Thin" />
+                                <ComboBoxItem x:Uid="OracleDriverOci" Tag="Oci" />
+                                <ComboBoxItem x:Uid="OracleDriverOci8" Tag="Oci8" />
+                            </ComboBox>
+
+                            <TextBlock x:Uid="FormTnsChoiceLabel" x:Name="TnsChoiceLabel" Grid.Row="3" Style="{StaticResource FormLabelStyle}" Visibility="Collapsed" />
+                            <ComboBox
+                                x:Uid="OracleTnsChoiceBox"
+                                x:Name="OracleTnsChoiceBox"
+                                Grid.Row="3"
+                                Grid.Column="1"
+                                Grid.ColumnSpan="3"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="OracleTnsChoiceBox"
+                                SelectionChanged="OnOracleTnsChoiceChanged"
+                                Style="{StaticResource FormComboBoxStyle}"
+                                Visibility="Collapsed" />
+
+                            <TextBlock x:Uid="FormDescriptorLabel" x:Name="DescriptorLabel" Grid.Row="4" VerticalAlignment="Top" Style="{StaticResource FormLabelStyle}" Visibility="Collapsed" />
+                            <TextBox
+                                x:Uid="OracleDescriptorBox"
+                                x:Name="OracleDescriptorBox"
+                                Grid.Row="4"
+                                Grid.Column="1"
+                                Grid.ColumnSpan="3"
+                                Height="72"
+                                AcceptsReturn="True"
+                                AutomationProperties.AutomationId="OracleDescriptorBox"
+                                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                Style="{StaticResource FormTextBoxStyle}"
+                                TextChanged="OnOracleFieldsChanged"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+
+                            <TextBlock x:Uid="FormAuthLabel" x:Name="AuthLabel" Grid.Row="5" Style="{StaticResource FormLabelStyle}" />
+                            <ComboBox
+                                x:Name="AuthBox"
+                                x:Uid="AuthBox"
+                                Grid.Row="5"
+                                Grid.Column="1"
+                                Grid.ColumnSpan="3"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="AuthBox"
+                                SelectionChanged="OnAuthChanged"
+                                Style="{StaticResource FormComboBoxStyle}">
+                                <ComboBoxItem x:Uid="AuthPassword" Tag="Password" />
+                                <ComboBoxItem x:Uid="AuthIntegrated" Tag="Integrated" />
+                            </ComboBox>
+
+                            <TextBlock x:Uid="FormUserLabel" x:Name="UserLabel" Grid.Row="6" Style="{StaticResource FormLabelStyle}" />
+                            <TextBox x:Uid="UserBox" x:Name="UserBox" Grid.Row="6" Grid.Column="1" MaxWidth="420" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="UserBox" Style="{StaticResource FormTextBoxStyle}" />
+
+                            <TextBlock x:Uid="FormPasswordLabel" x:Name="PasswordLabel" Grid.Row="7" Style="{StaticResource FormLabelStyle}" />
+                            <Grid x:Name="PasswordGrid" Grid.Row="7" Grid.Column="1" MaxWidth="420" HorizontalAlignment="Stretch" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <PasswordBox x:Uid="PasswordInput" x:Name="PasswordInput" AutomationProperties.AutomationId="PasswordInput" PasswordRevealMode="Hidden" Style="{StaticResource FormPasswordBoxStyle}" />
+                                <Button x:Uid="PasswordRevealButton" x:Name="PasswordRevealButton" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AutomationId="PasswordRevealButton" Click="OnPasswordReveal">
+                                    <FontIcon x:Name="PasswordRevealIcon" Glyph="&#xE890;" />
+                                </Button>
+                            </Grid>
+                            <TextBlock x:Uid="FormSaveLabel" x:Name="PasswordSaveLabel" Grid.Row="7" Grid.Column="2" Style="{StaticResource FormLabelStyle}" />
+                            <ComboBox
+                                x:Uid="PasswordSaveBox"
+                                x:Name="PasswordSaveBox"
+                                Grid.Row="7"
+                                Grid.Column="3"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="PasswordSaveBox"
+                                Style="{StaticResource FormComboBoxStyle}">
+                                <ComboBoxItem x:Uid="PasswordSaveForever" Tag="Forever" />
+                                <ComboBoxItem x:Uid="PasswordSaveNever" Tag="Never" />
+                            </ComboBox>
+
+                            <TextBlock x:Uid="FormUrlLabel" x:Name="UrlLabel" Grid.Row="8" VerticalAlignment="Top" Margin="0,6,0,0" Style="{StaticResource FormLabelStyle}" Visibility="Collapsed" />
+                            <StackPanel x:Name="UrlPanel" Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="3" Spacing="4" Visibility="Collapsed">
+                                <TextBox x:Uid="OracleUrlBox" x:Name="OracleUrlBox" AutomationProperties.AutomationId="OracleUrlBox" Style="{StaticResource FormTextBoxStyle}" TextChanged="OnOracleUrlChanged" />
+                                <TextBlock x:Uid="UrlOverridesNote" Style="{StaticResource FormNoteStyle}" />
+                            </StackPanel>
                         </Grid>
-                        <ComboBox x:Uid="OracleTnsChoiceBox" x:Name="OracleTnsChoiceBox" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="OracleTnsChoiceBox" SelectionChanged="OnOracleTnsChoiceChanged" Visibility="Collapsed" />
-                        <TextBox
-                            x:Uid="OracleDescriptorBox"
-                            x:Name="OracleDescriptorBox"
-                            Height="96"
-                            AcceptsReturn="True"
-                            AutomationProperties.AutomationId="OracleDescriptorBox"
-                            ScrollViewer.VerticalScrollBarVisibility="Auto"
-                            TextChanged="OnOracleFieldsChanged"
-                            TextWrapping="Wrap"
-                            Visibility="Collapsed" />
-                        <TextBox x:Uid="OracleUrlBox" x:Name="OracleUrlBox" AutomationProperties.AutomationId="OracleUrlBox" TextChanged="OnOracleUrlChanged" />
-                        <TextBlock x:Uid="OracleDriverHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <ComboBox x:Uid="OracleDriverBox" x:Name="OracleDriverBox" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="OracleDriverBox" SelectionChanged="OnOracleDriverChanged">
-                            <ComboBoxItem x:Uid="OracleDriverThin" Tag="Thin" />
-                            <ComboBoxItem x:Uid="OracleDriverOci" Tag="Oci" />
-                            <ComboBoxItem x:Uid="OracleDriverOci8" Tag="Oci8" />
-                        </ComboBox>
-                        <TextBlock
-                            x:Name="OracleDriverInfoText"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            TextWrapping="Wrap" />
-                        <Grid x:Name="OracleInstantClientGrid" ColumnSpacing="8" Visibility="Collapsed">
+
+                        <Grid x:Name="FileFields" ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="128" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Uid="OracleInstantClientBox" x:Name="OracleInstantClientBox" AutomationProperties.AutomationId="OracleInstantClientBox" />
-                            <Button x:Uid="BrowseButton" Grid.Column="1" Margin="0,28,0,0" VerticalAlignment="Top" Click="OnBrowseInstantClient" />
+                            <TextBlock x:Uid="FormFileLabel" Style="{StaticResource FormLabelStyle}" />
+                            <TextBox x:Uid="FileBox" x:Name="FileBox" Grid.Column="1" AutomationProperties.AutomationId="FileBox" Style="{StaticResource FormTextBoxStyle}" />
+                            <Button x:Uid="BrowseButton" x:Name="BrowseFileButton" Grid.Column="2" VerticalAlignment="Center" Click="OnBrowseFile" />
+                            <Button x:Uid="NewFileButton" x:Name="NewFileButton" Grid.Column="3" VerticalAlignment="Center" Click="OnNewFile" />
                         </Grid>
-                        <HyperlinkButton x:Uid="OracleInstantClientDownloadButton" x:Name="OracleInstantClientDownloadButton" AutomationProperties.AutomationId="OracleInstantClientDownloadButton" Click="OnOracleInstantClientDownload" />
-                        <TextBlock x:Uid="OracleOptionsHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <ToggleSwitch x:Uid="OracleReadOnlySwitch" x:Name="OracleReadOnlySwitch" AutomationProperties.AutomationId="OracleReadOnlySwitch" />
-                        <ComboBox x:Uid="OracleTransactionBox" x:Name="OracleTransactionBox" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="OracleTransactionBox">
-                            <ComboBoxItem x:Uid="OracleTransactionAuto" Tag="Auto" />
-                            <ComboBoxItem x:Uid="OracleTransactionManual" Tag="Manual" />
-                        </ComboBox>
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Uid="OracleKeepAliveBox" x:Name="OracleKeepAliveBox" AutomationProperties.AutomationId="OracleKeepAliveBox" InputScope="Number" />
-                            <TextBox x:Uid="OracleAutoDisconnectBox" x:Name="OracleAutoDisconnectBox" Grid.Column="1" AutomationProperties.AutomationId="OracleAutoDisconnectBox" InputScope="Number" />
-                        </Grid>
-                        <TextBox x:Uid="OracleTimeZoneBox" x:Name="OracleTimeZoneBox" AutomationProperties.AutomationId="OracleTimeZoneBox" />
-                        <TextBox
-                            x:Uid="OracleStartupScriptBox"
-                            x:Name="OracleStartupScriptBox"
-                            Height="72"
-                            AcceptsReturn="True"
-                            AutomationProperties.AutomationId="OracleStartupScriptBox"
-                            ScrollViewer.VerticalScrollBarVisibility="Auto"
-                            TextWrapping="Wrap" />
-                        <TextBlock
-                            x:Uid="OracleOptionsNote"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            TextWrapping="Wrap" />
                     </StackPanel>
-                </StackPanel>
 
-                <Grid x:Name="FileFields" ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBox x:Uid="FileBox" x:Name="FileBox" AutomationProperties.AutomationId="FileBox" />
-                    <Button x:Uid="BrowseButton" x:Name="BrowseFileButton" Grid.Column="1" Margin="0,28,0,0" VerticalAlignment="Top" Click="OnBrowseFile" />
-                    <Button x:Uid="NewFileButton" x:Name="NewFileButton" Grid.Column="2" Margin="0,28,0,0" VerticalAlignment="Top" Click="OnNewFile" />
+                    <!-- Options -->
+                    <StackPanel x:Name="OptionsPanel" Spacing="12" Visibility="Collapsed">
+                        <StackPanel x:Name="OracleOptionsPanel" Spacing="12" Visibility="Collapsed">
+                            <TextBlock x:Uid="OracleOptionsHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <ToggleSwitch x:Uid="OracleReadOnlySwitch" x:Name="OracleReadOnlySwitch" AutomationProperties.AutomationId="OracleReadOnlySwitch" />
+                            <Grid ColumnSpacing="10" RowSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="128" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock x:Uid="FormTransactionLabel" Style="{StaticResource FormLabelStyle}" />
+                                <ComboBox x:Uid="OracleTransactionBox" x:Name="OracleTransactionBox" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="OracleTransactionBox" Style="{StaticResource FormComboBoxStyle}">
+                                    <ComboBoxItem x:Uid="OracleTransactionAuto" Tag="Auto" />
+                                    <ComboBoxItem x:Uid="OracleTransactionManual" Tag="Manual" />
+                                </ComboBox>
+                                <TextBlock x:Uid="FormKeepAliveLabel" Grid.Row="1" Style="{StaticResource FormLabelStyle}" />
+                                <TextBox x:Uid="OracleKeepAliveBox" x:Name="OracleKeepAliveBox" Grid.Row="1" Grid.Column="1" AutomationProperties.AutomationId="OracleKeepAliveBox" InputScope="Number" Style="{StaticResource FormTextBoxStyle}" />
+                                <TextBlock x:Uid="FormAutoDisconnectLabel" Grid.Row="1" Grid.Column="2" Style="{StaticResource FormLabelStyle}" />
+                                <TextBox x:Uid="OracleAutoDisconnectBox" x:Name="OracleAutoDisconnectBox" Grid.Row="1" Grid.Column="3" AutomationProperties.AutomationId="OracleAutoDisconnectBox" InputScope="Number" Style="{StaticResource FormTextBoxStyle}" />
+                            </Grid>
+                            <TextBlock x:Uid="OracleOptionsNote" Style="{StaticResource FormNoteStyle}" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Sections" Spacing="{StaticResource SettingsCardSpacing}">
+                            <toolkit:SettingsExpander x:Uid="OptionsExpander" x:Name="OptionsExpander" AutomationProperties.AutomationId="OptionsExpander">
+                                <toolkit:SettingsExpander.HeaderIcon><SymbolIcon Symbol="Setting" /></toolkit:SettingsExpander.HeaderIcon>
+                                <toolkit:SettingsExpander.Items>
+                                    <toolkit:SettingsCard x:Uid="SafeModeCard">
+                                        <ComboBox x:Name="SafeModeBox" x:Uid="SafeModeBox" MinWidth="200" SelectionChanged="OnSummaryChanged">
+                                            <ComboBoxItem x:Uid="SafeModeOff" Tag="Off" />
+                                            <ComboBoxItem x:Uid="SafeModeConfirm" Tag="ConfirmWrites" />
+                                            <ComboBoxItem x:Uid="SafeModeReadOnly" Tag="ReadOnly" />
+                                        </ComboBox>
+                                    </toolkit:SettingsCard>
+                                    <!-- In AiPolicy's order: Ask, Allow, Never. -->
+                                    <toolkit:SettingsCard x:Uid="AiPolicyCard" x:Name="AiPolicyCard">
+                                        <ComboBox x:Name="AiPolicyBox" x:Uid="AiPolicyBox" MinWidth="200" AutomationProperties.AutomationId="AiPolicyBox" SelectionChanged="OnAiPolicyChanged">
+                                            <ComboBoxItem x:Uid="AiPolicyAsk" />
+                                            <ComboBoxItem x:Uid="AiPolicyAllow" />
+                                            <ComboBoxItem x:Uid="AiPolicyNever" />
+                                        </ComboBox>
+                                    </toolkit:SettingsCard>
+                                    <!-- In ExternalAccess's order: Blocked, ReadOnly, ReadWrite. -->
+                                    <toolkit:SettingsCard x:Uid="ExternalAccessCard" x:Name="ExternalAccessCard">
+                                        <ComboBox x:Name="ExternalAccessBox" x:Uid="ExternalAccessBox" MinWidth="200" AutomationProperties.AutomationId="ExternalAccessBox" SelectionChanged="OnExternalAccessChanged">
+                                            <ComboBoxItem x:Uid="ExternalAccessBlocked" />
+                                            <ComboBoxItem x:Uid="ExternalAccessReadOnly" />
+                                            <ComboBoxItem x:Uid="ExternalAccessReadWrite" />
+                                        </ComboBox>
+                                    </toolkit:SettingsCard>
+                                    <toolkit:SettingsCard x:Uid="ConnectTimeoutCard">
+                                        <TextBox x:Name="ConnectTimeoutBox" x:Uid="ConnectTimeoutBox" MinWidth="120" InputScope="Number" AutomationProperties.AutomationId="ConnectTimeoutBox" TextChanged="OnTimeoutChanged" />
+                                    </toolkit:SettingsCard>
+                                    <toolkit:SettingsCard x:Uid="ConnectionTimeoutCard">
+                                        <TextBox x:Name="TimeoutBox" x:Uid="ConnectionTimeoutBox" MinWidth="120" InputScope="Number" TextChanged="OnTimeoutChanged" />
+                                    </toolkit:SettingsCard>
+                                    <toolkit:SettingsCard x:Uid="LocalOnlyCard" x:Name="LocalOnlyCard" Visibility="Collapsed">
+                                        <ToggleSwitch x:Uid="LocalOnlySwitch" x:Name="LocalOnlySwitch" AutomationProperties.AutomationId="LocalOnlySwitch" />
+                                    </toolkit:SettingsCard>
+                                </toolkit:SettingsExpander.Items>
+                            </toolkit:SettingsExpander>
+
+                            <toolkit:SettingsExpander x:Uid="AppearanceExpander" x:Name="AppearanceExpander" AutomationProperties.AutomationId="AppearanceExpander">
+                                <toolkit:SettingsExpander.HeaderIcon><SymbolIcon Symbol="FontColor" /></toolkit:SettingsExpander.HeaderIcon>
+                                <toolkit:SettingsExpander.Items>
+                                    <toolkit:SettingsCard x:Uid="GroupCard" x:Name="GroupCard">
+                                        <ComboBox x:Name="GroupBox" x:Uid="GroupBox" MinWidth="200" SelectionChanged="OnSummaryChanged" />
+                                    </toolkit:SettingsCard>
+                                </toolkit:SettingsExpander.Items>
+                            </toolkit:SettingsExpander>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- SSH/SSL -->
+                    <StackPanel x:Name="SshSslPanel" Spacing="12" Visibility="Collapsed">
+                        <TextBlock x:Uid="SshSslFileNote" x:Name="SshSslFileNote" Style="{StaticResource FormNoteStyle}" Visibility="Collapsed" />
+                        <toolkit:SettingsExpander x:Uid="SshExpander" x:Name="SshExpander" AutomationProperties.AutomationId="SshExpander">
+                            <toolkit:SettingsExpander.HeaderIcon><SymbolIcon Symbol="Permissions" /></toolkit:SettingsExpander.HeaderIcon>
+                            <ToggleSwitch x:Uid="SshSwitch" x:Name="SshSwitch" AutomationProperties.AutomationId="SshSwitch" Toggled="OnSshToggled" />
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard x:Uid="SshHostCard">
+                                    <TextBox x:Name="SshHostBox" AutomationProperties.AutomationId="SshHostBox" x:Uid="SshHostBox" MinWidth="200" />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard x:Uid="SshPortCard">
+                                    <TextBox x:Name="SshPortBox" AutomationProperties.AutomationId="SshPortBox" x:Uid="SshPortBox" MinWidth="120" InputScope="Number" />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard x:Uid="SshUserCard">
+                                    <TextBox x:Name="SshUserBox" AutomationProperties.AutomationId="SshUserBox" x:Uid="SshUserBox" MinWidth="200" />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard x:Uid="SshAuthCard">
+                                    <ComboBox x:Name="SshAuthBox" AutomationProperties.AutomationId="SshAuthBox" x:Uid="SshAuthBox" MinWidth="200" SelectionChanged="OnSshAuthChanged">
+                                        <ComboBoxItem x:Uid="SshAuthAgent" Tag="Agent" />
+                                        <ComboBoxItem x:Uid="SshAuthKey" Tag="PrivateKey" />
+                                        <ComboBoxItem x:Uid="SshAuthPassword" Tag="Password" />
+                                        <ComboBoxItem x:Uid="SshAuthKeyboard" Tag="KeyboardInteractive" />
+                                    </ComboBox>
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard x:Uid="SshKeyCard" x:Name="SshKeyCard">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBox x:Name="SshKeyBox" AutomationProperties.AutomationId="SshKeyBox" x:Uid="SshKeyBox" MinWidth="200" />
+                                        <Button x:Uid="BrowseButton" Click="OnBrowseKey" />
+                                    </StackPanel>
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard x:Uid="SshPasswordCard" x:Name="SshPasswordCard">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PasswordBox x:Name="SshPasswordInput" AutomationProperties.AutomationId="SshPasswordInput" x:Uid="SshPasswordInput" MinWidth="200" PasswordRevealMode="Hidden" />
+                                        <Button x:Uid="PasswordRevealButton" x:Name="SshPasswordRevealButton" AutomationProperties.AutomationId="SshPasswordRevealButton" Click="OnSshPasswordReveal">
+                                            <FontIcon x:Name="SshPasswordRevealIcon" Glyph="&#xE890;" />
+                                        </Button>
+                                    </StackPanel>
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard x:Uid="SshJumpHostsCard">
+                                    <TextBox x:Name="SshJumpHostsBox" AutomationProperties.AutomationId="SshJumpHostsBox" x:Uid="SshJumpHostsBox" MinWidth="200" TextChanged="OnSshSummaryChanged" />
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
+
+                        <toolkit:SettingsExpander x:Uid="TlsExpander" x:Name="TlsExpander" AutomationProperties.AutomationId="TlsExpander">
+                            <toolkit:SettingsExpander.HeaderIcon><SymbolIcon Symbol="ProtectedDocument" /></toolkit:SettingsExpander.HeaderIcon>
+                            <ComboBox x:Name="TlsModeBox" x:Uid="TlsModeBox" MinWidth="200" MaxWidth="400" AutomationProperties.AutomationId="TlsModeBox" SelectionChanged="OnTlsChanged" />
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard x:Uid="CaFileCard" x:Name="CaFileCard">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBox x:Name="CaFileBox" x:Uid="CaFileBox" AutomationProperties.AutomationId="CaFileBox" MinWidth="200" />
+                                        <Button x:Uid="BrowseButton" Tag="CaFileBox" Click="OnBrowseCertificate" />
+                                    </StackPanel>
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard x:Uid="ServerNameCard" x:Name="ServerNameCard">
+                                    <TextBox x:Name="ServerNameBox" x:Uid="ServerNameBox" MinWidth="200" AutomationProperties.AutomationId="ServerNameBox" />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard x:Uid="ClientCertificateCard" x:Name="ClientCertificateCard">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBox x:Name="ClientCertificateBox" x:Uid="ClientCertificateBox" AutomationProperties.AutomationId="ClientCertificateBox" MinWidth="200" />
+                                        <Button x:Uid="BrowseButton" Tag="ClientCertificateBox" Click="OnBrowseCertificate" />
+                                    </StackPanel>
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard x:Uid="ClientKeyCard" x:Name="ClientKeyCard">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBox x:Name="ClientKeyBox" x:Uid="ClientKeyBox" AutomationProperties.AutomationId="ClientKeyBox" MinWidth="200" />
+                                        <Button x:Uid="BrowseButton" Tag="ClientKeyBox" Click="OnBrowseCertificate" />
+                                    </StackPanel>
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
+                    </StackPanel>
+
+                    <!-- Schemas -->
+                    <StackPanel x:Name="SchemasPanel" Spacing="12" Visibility="Collapsed">
+                        <TextBlock x:Name="SchemasCurrentText" AutomationProperties.AutomationId="SchemasCurrentText" FontSize="13" TextWrapping="Wrap" />
+                        <TextBlock x:Uid="SchemasNote" Style="{StaticResource FormNoteStyle}" />
+                    </StackPanel>
+
+                    <!-- Advanced -->
+                    <StackPanel x:Name="AdvancedPanel" Spacing="12" Visibility="Collapsed">
+                        <TextBlock x:Name="AdvancedDriverText" AutomationProperties.AutomationId="AdvancedDriverText" FontSize="13" TextWrapping="Wrap" />
+                        <StackPanel x:Name="OracleAdvancedPanel" Spacing="12" Visibility="Collapsed">
+                            <TextBlock x:Name="OracleDriverInfoText" Style="{StaticResource FormNoteStyle}" />
+                            <Grid x:Name="OracleInstantClientGrid" ColumnSpacing="10" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="128" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Uid="FormInstantClientLabel" Style="{StaticResource FormLabelStyle}" />
+                                <TextBox x:Uid="OracleInstantClientBox" x:Name="OracleInstantClientBox" Grid.Column="1" AutomationProperties.AutomationId="OracleInstantClientBox" Style="{StaticResource FormTextBoxStyle}" />
+                                <Button x:Uid="BrowseButton" Grid.Column="2" VerticalAlignment="Center" Click="OnBrowseInstantClient" />
+                            </Grid>
+                            <HyperlinkButton x:Uid="OracleInstantClientDownloadButton" x:Name="OracleInstantClientDownloadButton" AutomationProperties.AutomationId="OracleInstantClientDownloadButton" Click="OnOracleInstantClientDownload" />
+                            <Grid ColumnSpacing="10" RowSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="128" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock x:Uid="FormTimeZoneLabel" Style="{StaticResource FormLabelStyle}" />
+                                <TextBox x:Uid="OracleTimeZoneBox" x:Name="OracleTimeZoneBox" Grid.Column="1" MaxWidth="320" HorizontalAlignment="Left" AutomationProperties.AutomationId="OracleTimeZoneBox" Style="{StaticResource FormTextBoxStyle}" />
+                                <TextBlock x:Uid="FormStartupScriptLabel" Grid.Row="1" VerticalAlignment="Top" Margin="0,6,0,0" Style="{StaticResource FormLabelStyle}" />
+                                <TextBox
+                                    x:Uid="OracleStartupScriptBox"
+                                    x:Name="OracleStartupScriptBox"
+                                    Grid.Row="1"
+                                    Grid.Column="1"
+                                    Height="72"
+                                    AcceptsReturn="True"
+                                    AutomationProperties.AutomationId="OracleStartupScriptBox"
+                                    ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                    Style="{StaticResource FormTextBoxStyle}"
+                                    TextWrapping="Wrap" />
+                            </Grid>
+                        </StackPanel>
+                        <TextBlock x:Uid="AdvancedNote" Style="{StaticResource FormNoteStyle}" />
+                    </StackPanel>
                 </Grid>
-
-                <StackPanel x:Name="Sections" Spacing="{StaticResource SettingsCardSpacing}">
-                    <toolkit:SettingsExpander x:Uid="SshExpander" x:Name="SshExpander" AutomationProperties.AutomationId="SshExpander">
-                        <toolkit:SettingsExpander.HeaderIcon><SymbolIcon Symbol="Permissions" /></toolkit:SettingsExpander.HeaderIcon>
-                        <ToggleSwitch x:Uid="SshSwitch" x:Name="SshSwitch" AutomationProperties.AutomationId="SshSwitch" Toggled="OnSshToggled" />
-                        <toolkit:SettingsExpander.Items>
-                            <toolkit:SettingsCard x:Uid="SshHostCard">
-                                <TextBox x:Name="SshHostBox" AutomationProperties.AutomationId="SshHostBox" x:Uid="SshHostBox" MinWidth="200" />
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="SshPortCard">
-                                <TextBox x:Name="SshPortBox" AutomationProperties.AutomationId="SshPortBox" x:Uid="SshPortBox" MinWidth="120" InputScope="Number" />
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="SshUserCard">
-                                <TextBox x:Name="SshUserBox" AutomationProperties.AutomationId="SshUserBox" x:Uid="SshUserBox" MinWidth="200" />
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="SshAuthCard">
-                                <ComboBox x:Name="SshAuthBox" AutomationProperties.AutomationId="SshAuthBox" x:Uid="SshAuthBox" MinWidth="200" SelectionChanged="OnSshAuthChanged">
-                                    <ComboBoxItem x:Uid="SshAuthAgent" Tag="Agent" />
-                                    <ComboBoxItem x:Uid="SshAuthKey" Tag="PrivateKey" />
-                                    <ComboBoxItem x:Uid="SshAuthPassword" Tag="Password" />
-                                    <ComboBoxItem x:Uid="SshAuthKeyboard" Tag="KeyboardInteractive" />
-                                </ComboBox>
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="SshKeyCard" x:Name="SshKeyCard">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBox x:Name="SshKeyBox" AutomationProperties.AutomationId="SshKeyBox" x:Uid="SshKeyBox" MinWidth="200" />
-                                    <Button x:Uid="BrowseButton" Click="OnBrowseKey" />
-                                </StackPanel>
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="SshPasswordCard" x:Name="SshPasswordCard">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <PasswordBox x:Name="SshPasswordInput" AutomationProperties.AutomationId="SshPasswordInput" x:Uid="SshPasswordInput" MinWidth="200" PasswordRevealMode="Hidden" />
-                                    <Button x:Uid="PasswordRevealButton" x:Name="SshPasswordRevealButton" AutomationProperties.AutomationId="SshPasswordRevealButton" Click="OnSshPasswordReveal">
-                                        <FontIcon x:Name="SshPasswordRevealIcon" Glyph="&#xE890;" />
-                                    </Button>
-                                </StackPanel>
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="SshJumpHostsCard">
-                                <TextBox x:Name="SshJumpHostsBox" AutomationProperties.AutomationId="SshJumpHostsBox" x:Uid="SshJumpHostsBox" MinWidth="200" TextChanged="OnSshSummaryChanged" />
-                            </toolkit:SettingsCard>
-                        </toolkit:SettingsExpander.Items>
-                    </toolkit:SettingsExpander>
-
-                    <toolkit:SettingsExpander x:Uid="TlsExpander" x:Name="TlsExpander" AutomationProperties.AutomationId="TlsExpander">
-                        <toolkit:SettingsExpander.HeaderIcon><SymbolIcon Symbol="ProtectedDocument" /></toolkit:SettingsExpander.HeaderIcon>
-                        <ComboBox x:Name="TlsModeBox" x:Uid="TlsModeBox" MinWidth="200" MaxWidth="400" AutomationProperties.AutomationId="TlsModeBox" SelectionChanged="OnTlsChanged" />
-                        <toolkit:SettingsExpander.Items>
-                            <toolkit:SettingsCard x:Uid="CaFileCard" x:Name="CaFileCard">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBox x:Name="CaFileBox" x:Uid="CaFileBox" AutomationProperties.AutomationId="CaFileBox" MinWidth="200" />
-                                    <Button x:Uid="BrowseButton" Tag="CaFileBox" Click="OnBrowseCertificate" />
-                                </StackPanel>
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="ServerNameCard" x:Name="ServerNameCard">
-                                <TextBox x:Name="ServerNameBox" x:Uid="ServerNameBox" MinWidth="200" AutomationProperties.AutomationId="ServerNameBox" />
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="ClientCertificateCard" x:Name="ClientCertificateCard">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBox x:Name="ClientCertificateBox" x:Uid="ClientCertificateBox" AutomationProperties.AutomationId="ClientCertificateBox" MinWidth="200" />
-                                    <Button x:Uid="BrowseButton" Tag="ClientCertificateBox" Click="OnBrowseCertificate" />
-                                </StackPanel>
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="ClientKeyCard" x:Name="ClientKeyCard">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBox x:Name="ClientKeyBox" x:Uid="ClientKeyBox" MinWidth="200" />
-                                    <Button x:Uid="BrowseButton" Tag="ClientKeyBox" Click="OnBrowseCertificate" />
-                                </StackPanel>
-                            </toolkit:SettingsCard>
-                        </toolkit:SettingsExpander.Items>
-                    </toolkit:SettingsExpander>
-
-                    <toolkit:SettingsExpander x:Uid="OptionsExpander" x:Name="OptionsExpander" AutomationProperties.AutomationId="OptionsExpander">
-                        <toolkit:SettingsExpander.HeaderIcon><SymbolIcon Symbol="Setting" /></toolkit:SettingsExpander.HeaderIcon>
-                        <toolkit:SettingsExpander.Items>
-                            <toolkit:SettingsCard x:Uid="SafeModeCard">
-                                <ComboBox x:Name="SafeModeBox" x:Uid="SafeModeBox" MinWidth="200" SelectionChanged="OnSummaryChanged">
-                                    <ComboBoxItem x:Uid="SafeModeOff" Tag="Off" />
-                                    <ComboBoxItem x:Uid="SafeModeConfirm" Tag="ConfirmWrites" />
-                                    <ComboBoxItem x:Uid="SafeModeReadOnly" Tag="ReadOnly" />
-                                </ComboBox>
-                            </toolkit:SettingsCard>
-                            <!-- In AiPolicy's order: Ask, Allow, Never. -->
-                            <toolkit:SettingsCard x:Uid="AiPolicyCard" x:Name="AiPolicyCard">
-                                <ComboBox x:Name="AiPolicyBox" x:Uid="AiPolicyBox" MinWidth="200" AutomationProperties.AutomationId="AiPolicyBox" SelectionChanged="OnAiPolicyChanged">
-                                    <ComboBoxItem x:Uid="AiPolicyAsk" />
-                                    <ComboBoxItem x:Uid="AiPolicyAllow" />
-                                    <ComboBoxItem x:Uid="AiPolicyNever" />
-                                </ComboBox>
-                            </toolkit:SettingsCard>
-                            <!-- In ExternalAccess's order: Blocked, ReadOnly, ReadWrite. -->
-                            <toolkit:SettingsCard x:Uid="ExternalAccessCard" x:Name="ExternalAccessCard">
-                                <ComboBox x:Name="ExternalAccessBox" x:Uid="ExternalAccessBox" MinWidth="200" AutomationProperties.AutomationId="ExternalAccessBox" SelectionChanged="OnExternalAccessChanged">
-                                    <ComboBoxItem x:Uid="ExternalAccessBlocked" />
-                                    <ComboBoxItem x:Uid="ExternalAccessReadOnly" />
-                                    <ComboBoxItem x:Uid="ExternalAccessReadWrite" />
-                                </ComboBox>
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="ConnectTimeoutCard">
-                                <TextBox x:Name="ConnectTimeoutBox" x:Uid="ConnectTimeoutBox" MinWidth="120" InputScope="Number" AutomationProperties.AutomationId="ConnectTimeoutBox" TextChanged="OnTimeoutChanged" />
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="ConnectionTimeoutCard">
-                                <TextBox x:Name="TimeoutBox" x:Uid="ConnectionTimeoutBox" MinWidth="120" InputScope="Number" TextChanged="OnTimeoutChanged" />
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="LocalOnlyCard" x:Name="LocalOnlyCard" Visibility="Collapsed">
-                                <ToggleSwitch x:Uid="LocalOnlySwitch" x:Name="LocalOnlySwitch" AutomationProperties.AutomationId="LocalOnlySwitch" />
-                            </toolkit:SettingsCard>
-                        </toolkit:SettingsExpander.Items>
-                    </toolkit:SettingsExpander>
-
-                    <toolkit:SettingsExpander x:Uid="AppearanceExpander" x:Name="AppearanceExpander" AutomationProperties.AutomationId="AppearanceExpander">
-                        <toolkit:SettingsExpander.HeaderIcon><SymbolIcon Symbol="FontColor" /></toolkit:SettingsExpander.HeaderIcon>
-                        <toolkit:SettingsExpander.Items>
-                            <toolkit:SettingsCard x:Uid="ColorCard">
-                                <ComboBox x:Name="ColorBox" x:Uid="ColorBox" MinWidth="200" AutomationProperties.AutomationId="ColorBox" SelectionChanged="OnSummaryChanged" />
-                            </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="GroupCard" x:Name="GroupCard">
-                                <ComboBox x:Name="GroupBox" x:Uid="GroupBox" MinWidth="200" SelectionChanged="OnSummaryChanged" />
-                            </toolkit:SettingsCard>
-                        </toolkit:SettingsExpander.Items>
-                    </toolkit:SettingsExpander>
-                </StackPanel>
-            </StackPanel>
-        </ScrollViewer>
+            </ScrollViewer>
+        </Grid>
 
         <!-- Two rows: the status message wraps at full width with its Copy
              button, the actions stay on their own row, so a narrow window
@@ -363,7 +573,7 @@
         <Grid
             x:Name="Footer"
             Grid.Row="2"
-            Padding="24,12,24,16"
+            Padding="20,10,20,14"
             BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
             BorderThickness="0,1,0,0"
             RowSpacing="8"
@@ -418,15 +628,19 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button x:Uid="TestButton" x:Name="TestButton" AutomationProperties.AutomationId="TestButton" Click="OnTest" />
-                <ProgressRing x:Name="TestRing" Grid.Column="1" Width="16" Height="16" VerticalAlignment="Center" IsActive="False" />
-                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
-                    <Button x:Uid="ConnectButton" x:Name="ConnectButton" AutomationProperties.AutomationId="ConnectButton" Click="OnConnect" />
-                    <Button x:Uid="SaveButton" x:Name="SaveButton" AutomationProperties.AutomationId="SaveButton" Click="OnSave" />
-                    <Button x:Uid="CancelButton" x:Name="CancelButton" AutomationProperties.AutomationId="CancelButton" Click="OnCancel" />
+                <Button x:Uid="FormHelpButton" x:Name="HelpButton" VerticalAlignment="Center" AutomationProperties.AutomationId="HelpButton" Click="OnHelp">
+                    <FontIcon Glyph="&#xE897;" />
+                </Button>
+                <HyperlinkButton x:Uid="TestButton" x:Name="TestButton" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AutomationId="TestButton" Click="OnTest" />
+                <ProgressRing x:Name="TestRing" Grid.Column="2" Width="16" Height="16" VerticalAlignment="Center" IsActive="False" />
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8">
+                    <Button x:Uid="OkButton" x:Name="OkButton" MinWidth="84" AutomationProperties.AutomationId="OkButton" Click="OnOk" Style="{StaticResource AccentButtonStyle}" />
+                    <Button x:Uid="CancelButton" x:Name="CancelButton" MinWidth="84" AutomationProperties.AutomationId="CancelButton" Click="OnCancel" />
+                    <Button x:Uid="ApplyButton" x:Name="ApplyButton" MinWidth="84" AutomationProperties.AutomationId="ApplyButton" Click="OnApply" />
                 </StackPanel>
             </Grid>
         </Grid>

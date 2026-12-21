@@ -130,13 +130,14 @@ public sealed partial class ShellTests
         app.Click(app.Find("Engine_sqlite", form), () => app.TryFind("FileBox", form) is not null, form);
         app.Find("FileBox", form).AsTextBox().Text = database;
         app.Find("NameBox", form).AsTextBox().Text = "Writable";
+        app.Click(app.Find("FormTabOptions", form), () => app.TryFind("OptionsExpander", form) is { IsOffscreen: false }, form);
         app.Click(app.Find("OptionsExpander", form), () => app.TryFind("ExternalAccessBox", form) is { IsOffscreen: false }, form);
         var access = app.Find("ExternalAccessBox", form).AsComboBox();
         Assert.Equal("Read only", access.SelectedItem?.Text);
         access.Select("Read and write");
         access.Collapse();
         app.Screenshot("151-connection-external-clients", form);
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
         app.FindByName("Album", app.Find("ObjectTree"));
 

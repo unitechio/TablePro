@@ -702,13 +702,13 @@
     <value>Driver</value>
   </data>
   <data name="OracleDriverThin.Content" xml:space="preserve">
-    <value>Thin (rust-oracledb)</value>
+    <value>Thin</value>
   </data>
   <data name="OracleDriverOci.Content" xml:space="preserve">
-    <value>OCI (ODPI-C)</value>
+    <value>OCI</value>
   </data>
   <data name="OracleDriverOci8.Content" xml:space="preserve">
-    <value>OCI8 (legacy, maps to OCI)</value>
+    <value>OCI8</value>
   </data>
   <data name="OracleDriverThinInfo" xml:space="preserve">
     <value>Thin uses Oracle's rust-oracledb driver (beta), pure Rust with no Instant Client needed. It connects to Oracle Database 12 and later.</value>
@@ -805,6 +805,165 @@
   </data>
   <data name="OracleUppercaseKeywordsSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Uppercase Oracle keywords</value>
+  </data>
+  <data name="FormNameLabel.Text" xml:space="preserve">
+    <value>Name:</value>
+  </data>
+  <data name="FormDriverLabel.Text" xml:space="preserve">
+    <value>Driver:</value>
+  </data>
+  <data name="FormConnectionTypeLabel.Text" xml:space="preserve">
+    <value>Connection type:</value>
+  </data>
+  <data name="FormHostLabel.Text" xml:space="preserve">
+    <value>Host:</value>
+  </data>
+  <data name="FormPortLabel.Text" xml:space="preserve">
+    <value>Port:</value>
+  </data>
+  <data name="FormDriverChoiceLabel.Text" xml:space="preserve">
+    <value>Driver:</value>
+  </data>
+  <data name="FormTnsChoiceLabel.Text" xml:space="preserve">
+    <value>Alias:</value>
+  </data>
+  <data name="FormDescriptorLabel.Text" xml:space="preserve">
+    <value>Descriptor:</value>
+  </data>
+  <data name="FormAuthLabel.Text" xml:space="preserve">
+    <value>Authentication:</value>
+  </data>
+  <data name="FormUserLabel.Text" xml:space="preserve">
+    <value>User:</value>
+  </data>
+  <data name="FormPasswordLabel.Text" xml:space="preserve">
+    <value>Password:</value>
+  </data>
+  <data name="FormSaveLabel.Text" xml:space="preserve">
+    <value>Save:</value>
+  </data>
+  <data name="FormUrlLabel.Text" xml:space="preserve">
+    <value>URL:</value>
+  </data>
+  <data name="FormFileLabel.Text" xml:space="preserve">
+    <value>File:</value>
+  </data>
+  <data name="FormTransactionLabel.Text" xml:space="preserve">
+    <value>Transaction:</value>
+  </data>
+  <data name="FormKeepAliveLabel.Text" xml:space="preserve">
+    <value>Keep-alive (s):</value>
+  </data>
+  <data name="FormAutoDisconnectLabel.Text" xml:space="preserve">
+    <value>Auto-disconnect (s):</value>
+  </data>
+  <data name="FormInstantClientLabel.Text" xml:space="preserve">
+    <value>Instant Client:</value>
+  </data>
+  <data name="FormTimeZoneLabel.Text" xml:space="preserve">
+    <value>Time zone:</value>
+  </data>
+  <data name="FormStartupScriptLabel.Text" xml:space="preserve">
+    <value>Startup script:</value>
+  </data>
+  <data name="FormTabGeneral.Text" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="FormTabOptions.Text" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="FormTabSshSsl.Text" xml:space="preserve">
+    <value>SSH/SSL</value>
+  </data>
+  <data name="FormTabSchemas.Text" xml:space="preserve">
+    <value>Schemas</value>
+  </data>
+  <data name="FormTabAdvanced.Text" xml:space="preserve">
+    <value>Advanced</value>
+  </data>
+  <data name="FormTargetDatabase" xml:space="preserve">
+    <value>Database:</value>
+  </data>
+  <data name="FormTargetService" xml:space="preserve">
+    <value>Service name:</value>
+  </data>
+  <data name="FormTargetSid" xml:space="preserve">
+    <value>SID:</value>
+  </data>
+  <data name="FormTargetTns" xml:space="preserve">
+    <value>TNS alias:</value>
+  </data>
+  <data name="AddCommentButton.Content" xml:space="preserve">
+    <value>Add comment</value>
+  </data>
+  <data name="AddCommentButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Comments are not stored with a connection yet.</value>
+  </data>
+  <data name="SaveAsTemplateButton.Content" xml:space="preserve">
+    <value>Save as Template</value>
+  </data>
+  <data name="SaveAsTemplateButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Connection templates are not stored yet.</value>
+  </data>
+  <data name="EngineDriverBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Driver</value>
+  </data>
+  <data name="EngineDriverBox.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>The engine this connection uses. A saved connection keeps its engine.</value>
+  </data>
+  <data name="PasswordSaveBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Save password</value>
+  </data>
+  <data name="PasswordSaveBox.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Forever keeps the password in Credential Manager. Never clears it when you save; a test still uses what you typed.</value>
+  </data>
+  <data name="PasswordSaveForever.Content" xml:space="preserve">
+    <value>Forever</value>
+  </data>
+  <data name="PasswordSaveNever.Content" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="UrlOverridesNote.Text" xml:space="preserve">
+    <value>Overrides settings above</value>
+  </data>
+  <data name="SshSslFileNote.Text" xml:space="preserve">
+    <value>A file database has no SSH tunnel or SSL settings.</value>
+  </data>
+  <data name="SchemasNote.Text" xml:space="preserve">
+    <value>Schema selection is not saved with the connection yet. After connecting, the explorer shows every schema this user can see.</value>
+  </data>
+  <data name="CurrentSchema" xml:space="preserve">
+    <value>Database: {0}    User: {1}</value>
+  </data>
+  <data name="CurrentSchemaOracle" xml:space="preserve">
+    <value>Service: {0}    User (default schema): {1}</value>
+  </data>
+  <data name="CurrentSchemaFile" xml:space="preserve">
+    <value>File: {0}</value>
+  </data>
+  <data name="AdvancedNote.Text" xml:space="preserve">
+    <value>Driver properties beyond the fields in this dialog are not stored yet.</value>
+  </data>
+  <data name="AdvancedDriver" xml:space="preserve">
+    <value>{0} driver, default port {1}.</value>
+  </data>
+  <data name="AdvancedDriverFile" xml:space="preserve">
+    <value>{0} driver, a database file on this computer.</value>
+  </data>
+  <data name="OkButton.Content" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="ApplyButton.Content" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="FormHelpButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Help</value>
+  </data>
+  <data name="FormHelpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open the TablePro documentation</value>
+  </data>
+  <data name="FormApplied" xml:space="preserve">
+    <value>Saved.</value>
   </data>
   <data name="FileBox.Header" xml:space="preserve">
     <value>File</value>
@@ -996,7 +1155,7 @@
     <value>Group</value>
   </data>
   <data name="TestButton.Content" xml:space="preserve">
-    <value>Test</value>
+    <value>Test Connection</value>
   </data>
   <data name="CopyStatusButton.Content" xml:space="preserve">
     <value>Copy</value>
@@ -1009,12 +1168,6 @@
   </data>
   <data name="StatusCopied" xml:space="preserve">
     <value>Copied</value>
-  </data>
-  <data name="ConnectButton.Content" xml:space="preserve">
-    <value>Connect</value>
-  </data>
-  <data name="SaveButton.Content" xml:space="preserve">
-    <value>Save</value>
   </data>
   <data name="CancelButton.Content" xml:space="preserve">
     <value>Cancel</value>
@@ -2111,7 +2264,7 @@ New fingerprint: {2}</value>
     <value>Authentication</value>
   </data>
   <data name="AuthPassword.Content" xml:space="preserve">
-    <value>User name and password</value>
+    <value>User &amp; Password</value>
   </data>
   <data name="AuthIntegrated.Content" xml:space="preserve">
     <value>Windows authentication</value>

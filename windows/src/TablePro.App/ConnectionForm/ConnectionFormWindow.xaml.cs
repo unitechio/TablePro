@@ -29,8 +29,9 @@ public sealed partial class ConnectionFormWindow : Window
     private readonly Workbench _workbench;
     // Native AOT trims OverlappedPresenter's wrapper, so AppWindow.Presenter reads back as its base type.
     private readonly OverlappedPresenter _presenter = OverlappedPresenter.Create();
-    private readonly bool _isNew;
-    private readonly SavedConnection? _existing;
+    private bool _isNew;
+    private SavedConnection? _existing;
+    private bool _fillingEngine;
     private ConnectionDraft? _draft;
     private DatabaseEngine? _engine;
     private bool _createFile;
@@ -75,6 +76,8 @@ public sealed partial class ConnectionFormWindow : Window
         Themes.Apply(this, workbench.Settings.Theme);
         FillEngines(string.Empty);
         FillColors();
+        FillEngineDrivers();
+        ClearFieldHeaders();
         Closed += (_, _) =>
         {
             _testing?.Cancel();
@@ -125,7 +128,8 @@ public sealed partial class ConnectionFormWindow : Window
         // The team's copy keeps no group of this computer, and a test would sign in with this computer's credentials.
         GroupCard.Visibility = Visibility.Collapsed;
         TestButton.Visibility = Visibility.Collapsed;
-        ConnectButton.Visibility = Visibility.Collapsed;
+        // A team's copy publishes on OK; Apply would publish twice under a stale row.
+        ApplyButton.IsEnabled = false;
     }
 
     internal event EventHandler<FormResult>? Completed;
@@ -150,7 +154,7 @@ public sealed partial class ConnectionFormWindow : Window
     private void Place(Window owner)
     {
         var scale = WindowInterop.Scale(owner);
-        var size = new SizeInt32((int)(760 * scale), (int)(780 * scale));
+        var size = new SizeInt32((int)(860 * scale), (int)(760 * scale));
         var center = owner.AppWindow.Position;
         var ownerSize = owner.AppWindow.Size;
         AppWindow.MoveAndResize(new RectInt32(
@@ -159,8 +163,8 @@ public sealed partial class ConnectionFormWindow : Window
             size.Width,
             size.Height));
         _presenter.IsMinimizable = false;
-        _presenter.PreferredMinimumWidth = (int)(560 * scale);
-        _presenter.PreferredMinimumHeight = (int)(480 * scale);
+        _presenter.PreferredMinimumWidth = (int)(680 * scale);
+        _presenter.PreferredMinimumHeight = (int)(540 * scale);
         AppWindow.SetPresenter(_presenter);
     }
 
@@ -251,16 +255,20 @@ public sealed partial class ConnectionFormWindow : Window
         DetailsPage.Visibility = Visibility.Visible;
         Footer.Visibility = Visibility.Visible;
         FormTitleBar.IsBackButtonVisible = _isNew;
-        ChangeEngineButton.Visibility = _isNew ? Visibility.Visible : Visibility.Collapsed;
-        EngineText.Text = engine.DisplayName;
         EngineIcon.Content = EngineIcons.Glyph(engine.Id);
-        ConnectButton.Style = _isNew ? (Style)Application.Current.Resources["AccentButtonStyle"] : null;
-        SaveButton.Style = _isNew ? null : (Style)Application.Current.Resources["AccentButtonStyle"];
+        _fillingEngine = true;
+        EngineDriverBox.SelectedItem = EngineDriverBox.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(item => item.Tag as string == engine.Id);
+        EngineDriverBox.IsEnabled = _isNew;
+        _fillingEngine = false;
+        FormTabs.SelectedItem = FormTabGeneral;
+        ShowTab(0);
 
         NetworkFields.Visibility = draft.IsFileEngine ? Visibility.Collapsed : Visibility.Visible;
         FileFields.Visibility = draft.IsFileEngine ? Visibility.Visible : Visibility.Collapsed;
         SshExpander.Visibility = draft.IsFileEngine ? Visibility.Collapsed : Visibility.Visible;
         TlsExpander.Visibility = draft.IsFileEngine ? Visibility.Collapsed : Visibility.Visible;
+        SshSslFileNote.Visibility = draft.IsFileEngine ? Visibility.Visible : Visibility.Collapsed;
 
         NameBox.Text = draft.Name;
         HostBox.Text = draft.Host;
@@ -271,21 +279,38 @@ public sealed partial class ConnectionFormWindow : Window
         SetPasswordRevealed(SshPasswordInput, SshPasswordRevealIcon, revealed: false);
         PasswordInput.PlaceholderText = draft.IsNew ? string.Empty : Strings.Get("PasswordKeptPlaceholder");
         DatabaseBox.Text = draft.Database;
-        // Oracle's database field is a service name, or a SID behind sid:.
-        DatabaseBox.Header = Strings.Get(engine.Id == "oracle" ? "OracleDatabaseHeader" : "DatabaseBox.Header");
         DatabaseBox.PlaceholderText = Strings.Get(
             engine.Id == "oracle" ? "OracleDatabasePlaceholder" : "DatabaseBox.PlaceholderText");
         // Oracle roles ride on the username: "sys as sysdba".
         UserBox.PlaceholderText = engine.Id == "oracle" ? Strings.Get("OracleUserPlaceholder") : string.Empty;
-        OraclePanel.Visibility = draft.IsOracle ? Visibility.Visible : Visibility.Collapsed;
+        var oracle = draft.IsOracle ? Visibility.Visible : Visibility.Collapsed;
+        OracleOptionsPanel.Visibility = oracle;
+        OracleAdvancedPanel.Visibility = oracle;
+        ConnectionTypeLabel.Visibility = oracle;
+        OracleTypeBox.Visibility = oracle;
+        OracleDriverLabel.Visibility = oracle;
+        OracleDriverBox.Visibility = oracle;
+        UrlLabel.Visibility = oracle;
+        UrlPanel.Visibility = oracle;
+        Grid.SetColumnSpan(TargetGrid, draft.IsOracle ? 1 : 3);
         if (draft.IsOracle)
         {
             FillOracle(draft);
         }
         else
         {
-            HostPortGrid.Visibility = Visibility.Visible;
+            HostLabel.Visibility = Visibility.Visible;
+            HostBox.Visibility = Visibility.Visible;
+            PortLabel.Visibility = Visibility.Visible;
+            PortBox.Visibility = Visibility.Visible;
             DatabaseBox.Visibility = Visibility.Visible;
+            OracleSidBox.Visibility = Visibility.Collapsed;
+            OracleTnsGrid.Visibility = Visibility.Collapsed;
+            TnsChoiceLabel.Visibility = Visibility.Collapsed;
+            OracleTnsChoiceBox.Visibility = Visibility.Collapsed;
+            DescriptorLabel.Visibility = Visibility.Collapsed;
+            OracleDescriptorBox.Visibility = Visibility.Collapsed;
+            TargetLabel.Text = Strings.Get("FormTargetDatabase");
         }
         FileBox.Text = draft.IsFileEngine ? draft.Database : string.Empty;
         SshSwitch.IsOn = draft.UseSsh;
@@ -296,8 +321,9 @@ public sealed partial class ConnectionFormWindow : Window
         SshKeyBox.Text = draft.SshKeyPath;
         SshPasswordInput.Password = string.Empty;
         SshJumpHostsBox.Text = draft.JumpHosts;
-        AuthBox.Visibility = engine.SupportsIntegratedAuth ? Visibility.Visible : Visibility.Collapsed;
-        AuthBox.SelectedIndex = draft.IntegratedAuth ? 1 : 0;
+        AuthBox.IsEnabled = engine.SupportsIntegratedAuth;
+        AuthBox.SelectedIndex = draft.IntegratedAuth && engine.SupportsIntegratedAuth ? 1 : 0;
+        PasswordSaveBox.SelectedIndex = (int)draft.PasswordSave;
         FillTlsModes(engine, draft.TlsMode);
         CaFileBox.Text = draft.CaFile;
         ServerNameBox.Text = draft.ServerName;
@@ -320,6 +346,7 @@ public sealed partial class ConnectionFormWindow : Window
         UpdateAuthentication();
         UpdateTls();
         UpdateSummaries();
+        UpdateTabNotes();
         (draft.IsFileEngine ? (Control)FileBox : HostBox).Focus(FocusState.Programmatic);
     }
 
@@ -338,6 +365,9 @@ public sealed partial class ConnectionFormWindow : Window
             draft.UserName = UserBox.Text;
             draft.IntegratedAuth = AuthBox.SelectedIndex == 1;
             draft.Password = PasswordInput.Password;
+            draft.PasswordSave = PasswordSaveBox.SelectedIndex == 1
+                ? PasswordSavePolicy.Never
+                : PasswordSavePolicy.Forever;
             draft.Database = DatabaseBox.Text;
             draft.UseSsh = SshSwitch.IsOn;
             draft.SshHost = SshHostBox.Text;
@@ -415,15 +445,23 @@ public sealed partial class ConnectionFormWindow : Window
             first ??= field;
             if (error.Field is FormField.SshHost or FormField.SshPort or FormField.SshKey or FormField.JumpHosts)
             {
+                ShowTab(2);
                 SshExpander.IsExpanded = true;
             }
             else if (error.Field is FormField.ClientKey)
             {
+                ShowTab(2);
                 TlsExpander.IsExpanded = true;
             }
-            else if (error.Field is FormField.Timeout or FormField.ConnectTimeout)
+            else if (error.Field is FormField.Timeout or FormField.ConnectTimeout
+                or FormField.OracleKeepAlive or FormField.OracleAutoDisconnect)
             {
+                ShowTab(1);
                 OptionsExpander.IsExpanded = true;
+            }
+            else
+            {
+                ShowTab(0);
             }
         }
 
@@ -609,6 +647,7 @@ public sealed partial class ConnectionFormWindow : Window
 
     private void OnTlsRemedy(object sender, RoutedEventArgs e)
     {
+        ShowTab(2);
         TlsExpander.IsExpanded = true;
         Control target = _remedy switch
         {
@@ -625,8 +664,8 @@ public sealed partial class ConnectionFormWindow : Window
     {
         _busy = busy;
         TestButton.IsEnabled = !busy;
-        ConnectButton.IsEnabled = !busy;
-        SaveButton.IsEnabled = !busy;
+        OkButton.IsEnabled = !busy;
+        ApplyButton.IsEnabled = !busy && _teamCopy is null;
         TestRing.IsActive = busy;
     }
 
@@ -683,8 +722,12 @@ public sealed partial class ConnectionFormWindow : Window
     private void UpdateAuthentication()
     {
         var visibility = AuthBox.SelectedIndex == 1 ? Visibility.Collapsed : Visibility.Visible;
+        UserLabel.Visibility = visibility;
         UserBox.Visibility = visibility;
+        PasswordLabel.Visibility = visibility;
         PasswordGrid.Visibility = visibility;
+        PasswordSaveLabel.Visibility = visibility;
+        PasswordSaveBox.Visibility = visibility;
     }
 
     private void UpdateTls()
@@ -870,15 +913,31 @@ public sealed partial class ConnectionFormWindow : Window
     private void UpdateOracleFields()
     {
         var type = SelectedOracleType;
-        HostPortGrid.Visibility = type is OracleConnectionType.Sid or OracleConnectionType.Service
+        var hostPort = type is OracleConnectionType.Sid or OracleConnectionType.Service
             ? Visibility.Visible
             : Visibility.Collapsed;
+        HostLabel.Visibility = hostPort;
+        HostBox.Visibility = hostPort;
+        PortLabel.Visibility = hostPort;
+        PortBox.Visibility = hostPort;
         DatabaseBox.Visibility = type == OracleConnectionType.Service ? Visibility.Visible : Visibility.Collapsed;
         OracleSidBox.Visibility = type == OracleConnectionType.Sid ? Visibility.Visible : Visibility.Collapsed;
         OracleTnsGrid.Visibility = type == OracleConnectionType.Tns ? Visibility.Visible : Visibility.Collapsed;
-        OracleDescriptorBox.Visibility = type is OracleConnectionType.Tns or OracleConnectionType.LongForm
+        var descriptor = type is OracleConnectionType.Tns or OracleConnectionType.LongForm
             ? Visibility.Visible
             : Visibility.Collapsed;
+        DescriptorLabel.Visibility = descriptor;
+        OracleDescriptorBox.Visibility = descriptor;
+        TargetLabel.Text = Strings.Get(type switch
+        {
+            OracleConnectionType.Sid => "FormTargetSid",
+            OracleConnectionType.Tns => "FormTargetTns",
+            OracleConnectionType.Service => "FormTargetService",
+            _ => "FormTargetDatabase",
+        });
+        TargetLabel.Visibility = type is OracleConnectionType.LongForm or OracleConnectionType.Url
+            ? Visibility.Collapsed
+            : Visibility.Visible;
         UpdateOracleDriverInfo();
     }
 
@@ -1014,6 +1073,7 @@ public sealed partial class ConnectionFormWindow : Window
         }
 
         OracleTnsChoiceBox.Visibility = _tnsAliases.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TnsChoiceLabel.Visibility = OracleTnsChoiceBox.Visibility;
         SetStatus(
             _tnsAliases.Count > 0
                 ? Strings.Format("OracleTnsImported", _tnsAliases.Count)
@@ -1091,6 +1151,148 @@ public sealed partial class ConnectionFormWindow : Window
             "OracleTestDiagnostic", draft.OracleType, record.Host, record.Port, target, draft.OracleDriver));
         OracleDiagnosticText.Visibility = Visibility.Visible;
     }
+
+    private void FillEngineDrivers()
+    {
+        _fillingEngine = true;
+        foreach (var section in EngineCatalog.Sections(_workbench.Engines, string.Empty))
+        {
+            foreach (var engine in section.Engines)
+            {
+                EngineDriverBox.Items.Add(new ComboBoxItem { Content = engine.DisplayName, Tag = engine.Id });
+            }
+        }
+
+        _fillingEngine = false;
+    }
+
+    // The label column names each field, so the controls keep no header of their own; the
+    // automation name carries the same words for a screen reader.
+    private void ClearFieldHeaders()
+    {
+        (Control Control, string Name)[] fields =
+        [
+            (NameBox, "NameBox.Header"), (HostBox, "HostBox.Header"), (PortBox, "PortBox.Header"),
+            (UserBox, "UserBox.Header"), (DatabaseBox, "DatabaseBox.Header"),
+            (OracleSidBox, "OracleSidBox.Header"), (OracleTnsAliasBox, "OracleTnsAliasBox.Header"),
+            (OracleDescriptorBox, "OracleDescriptorBox.Header"), (OracleUrlBox, "OracleUrlBox.Header"),
+            (OracleInstantClientBox, "OracleInstantClientBox.Header"),
+            (OracleTimeZoneBox, "OracleTimeZoneBox.Header"),
+            (OracleStartupScriptBox, "OracleStartupScriptBox.Header"),
+            (OracleKeepAliveBox, "OracleKeepAliveBox.Header"),
+            (OracleAutoDisconnectBox, "OracleAutoDisconnectBox.Header"),
+            (FileBox, "FileBox.Header"),
+        ];
+        foreach (var (control, name) in fields)
+        {
+            if (control is TextBox box)
+            {
+                box.Header = null;
+            }
+
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, Strings.Get(name));
+        }
+
+        PasswordInput.Header = null;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PasswordInput, Strings.Get("PasswordInput.Header"));
+        foreach (var combo in new[]
+                 {
+                     OracleTypeBox, OracleDriverBox, OracleTnsChoiceBox, OracleTransactionBox, ColorBox, AuthBox,
+                 })
+        {
+            combo.Header = null;
+        }
+
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ColorBox, Strings.Get("ColorCard.Header"));
+    }
+
+    private void ShowTab(int index)
+    {
+        if (GeneralPanel is null)
+        {
+            return;
+        }
+
+        var tabs = new[] { FormTabGeneral, FormTabOptions, FormTabSshSsl, FormTabSchemas, FormTabAdvanced };
+        var panels = new FrameworkElement[] { GeneralPanel, OptionsPanel, SshSslPanel, SchemasPanel, AdvancedPanel };
+        for (var each = 0; each < panels.Length; each++)
+        {
+            panels[each].Visibility = each == index ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (!ReferenceEquals(FormTabs.SelectedItem, tabs[index]))
+        {
+            FormTabs.SelectedItem = tabs[index];
+        }
+
+        UpdateTabNotes();
+    }
+
+    private void OnFormTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        var tabs = new[] { FormTabGeneral, FormTabOptions, FormTabSshSsl, FormTabSchemas, FormTabAdvanced };
+        var index = Array.IndexOf(tabs, sender.SelectedItem);
+        if (index >= 0)
+        {
+            ShowTab(index);
+        }
+    }
+
+    // Schemas and Advanced say what the fields hold now; neither stores a choice of its own yet.
+    private void UpdateTabNotes()
+    {
+        if (_engine is not { } engine || _draft is not { } draft)
+        {
+            return;
+        }
+
+        AdvancedDriverText.Text = engine.DefaultPort is { } port
+            ? Strings.Format("AdvancedDriver", engine.DisplayName, port)
+            : Strings.Format("AdvancedDriverFile", engine.DisplayName);
+        SchemasCurrentText.Text = draft.IsFileEngine
+            ? Strings.Format("CurrentSchemaFile", FileBox.Text)
+            : draft.IsOracle
+                ? Strings.Format(
+                    "CurrentSchemaOracle",
+                    SelectedOracleType == OracleConnectionType.Sid ? OracleSidBox.Text : DatabaseBox.Text,
+                    UserBox.Text)
+                : Strings.Format("CurrentSchema", DatabaseBox.Text, UserBox.Text);
+    }
+
+    // Picking another driver on a new connection keeps what was typed that the new engine can hold.
+    private void OnEngineDriverChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_fillingEngine || !_isNew || _draft is null
+            || EngineDriverBox.SelectedItem is not ComboBoxItem { Tag: string id }
+            || id == _engine?.Id
+            || _workbench.Engine(id) is not { } engine)
+        {
+            return;
+        }
+
+        var typed = ReadDraft();
+        var draft = ConnectionDraft.New(engine);
+        draft.Name = typed.Name;
+        draft.UserName = typed.UserName;
+        draft.Password = typed.Password;
+        draft.PasswordSave = typed.PasswordSave;
+        draft.Color = typed.Color;
+        draft.GroupId = typed.GroupId;
+        if (!draft.IsFileEngine && !typed.IsFileEngine)
+        {
+            draft.Host = typed.Host;
+            draft.Database = typed.Database;
+            if (typed.Port != _engine?.DefaultPort?.ToString(CultureInfo.InvariantCulture))
+            {
+                draft.Port = typed.Port;
+            }
+        }
+
+        ShowDetails(engine, draft);
+    }
+
+    private async void OnHelp(object sender, RoutedEventArgs e) =>
+        await Launcher.LaunchUriAsync(new Uri("https://docs.tablepro.app"));
 
     private void OnEngineSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) =>
         FillEngines(sender.Text);
@@ -1304,11 +1506,14 @@ public sealed partial class ConnectionFormWindow : Window
         }
     }
 
-    private async void OnSave(object sender, RoutedEventArgs e) => await SaveAsync(connect: false).ConfigureAwait(true);
+    // OK confirms as DataGrip's does; a new connection also opens, as Connect did before the tabs.
+    private async void OnOk(object sender, RoutedEventArgs e) =>
+        await SaveAsync(connect: _isNew, apply: false).ConfigureAwait(true);
 
-    private async void OnConnect(object sender, RoutedEventArgs e) => await SaveAsync(connect: true).ConfigureAwait(true);
+    private async void OnApply(object sender, RoutedEventArgs e) =>
+        await SaveAsync(connect: false, apply: true).ConfigureAwait(true);
 
-    private async Task SaveAsync(bool connect)
+    private async Task SaveAsync(bool connect, bool apply)
     {
         if (_busy || !Validate())
         {
@@ -1324,7 +1529,7 @@ public sealed partial class ConnectionFormWindow : Window
                 await CreateFileAsync(draft).ConfigureAwait(true);
             }
 
-            var secrets = draft.Secrets();
+            var secrets = draft.SaveSecrets();
             if (_teamCopy is { } row && _teamDestination is { } destination)
             {
                 await PublishTeamEditAsync(row, destination, draft).ConfigureAwait(true);
@@ -1339,7 +1544,23 @@ public sealed partial class ConnectionFormWindow : Window
                 || secrets != ConnectionSecrets.None
                 || ConnectionDraft.ChangesConnect(_existing, saved);
             Completed?.Invoke(this, new FormResult(saved, connect, changesConnect));
-            Close();
+            if (!apply)
+            {
+                Close();
+                return;
+            }
+
+            // Applied: the form now edits what was saved, so a second Apply or OK saves the same connection.
+            _existing = saved;
+            _isNew = false;
+            draft.Id = saved.Id;
+            Title = Strings.Get("EditConnectionTitle");
+            FormTitleBar.Title = Title;
+            FormTitleBar.IsBackButtonVisible = false;
+            EngineDriverBox.IsEnabled = false;
+            PasswordInput.PlaceholderText = Strings.Get("PasswordKeptPlaceholder");
+            SetStatus(Strings.Get("FormApplied"), true);
+            SetBusy(false);
         }
         catch (TableProException exception)
         {

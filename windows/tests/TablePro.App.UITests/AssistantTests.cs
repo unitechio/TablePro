@@ -157,13 +157,14 @@ public sealed partial class ShellTests
         app.Click(app.Find("Engine_sqlite", form), () => app.TryFind("FileBox", form) is not null, form);
         app.Find("FileBox", form).AsTextBox().Text = database;
         app.Find("NameBox", form).AsTextBox().Text = "Private";
+        app.Click(app.Find("FormTabOptions", form), () => app.TryFind("OptionsExpander", form) is { IsOffscreen: false }, form);
         app.Click(app.Find("OptionsExpander", form), () => app.TryFind("AiPolicyBox", form) is { IsOffscreen: false }, form);
         var policy = app.Find("AiPolicyBox", form).AsComboBox();
         Assert.Equal("Ask each time", policy.SelectedItem?.Text);
         policy.Select("Never");
         policy.Collapse();
         app.Screenshot("145-connection-ai-policy", form);
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
 
         app.FindByName("Album", app.Find("ObjectTree"));

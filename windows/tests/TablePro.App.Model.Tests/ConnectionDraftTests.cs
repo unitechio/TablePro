@@ -398,6 +398,24 @@ public sealed class ConnectionDraftTests
     }
 
     [Fact]
+    public void NeverSavingThePasswordClearsItOnSaveButATestStillUsesWhatWasTyped()
+    {
+        var edited = ConnectionDraft.From(
+            ConnectionDraft.New(Postgres).ToConnection() with { Id = Guid.NewGuid() }, Postgres);
+        edited.PasswordSave = PasswordSavePolicy.Never;
+
+        Assert.Null(edited.Secrets().DatabasePassword);
+        Assert.Equal(string.Empty, edited.SaveSecrets().DatabasePassword);
+
+        edited.Password = "typed";
+        Assert.Equal("typed", edited.Secrets().DatabasePassword);
+        Assert.Equal(string.Empty, edited.SaveSecrets().DatabasePassword);
+
+        edited.PasswordSave = PasswordSavePolicy.Forever;
+        Assert.Equal("typed", edited.SaveSecrets().DatabasePassword);
+    }
+
+    [Fact]
     public void ANewConnectionStartsOnTheEnginesTlsDefault()
     {
         Assert.Equal(TlsMode.Prefer, ConnectionDraft.New(Postgres).TlsMode);

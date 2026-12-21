@@ -24,7 +24,7 @@ public sealed partial class ShellTests
         Assert.True(
             Retry.WhileFalse(() => Path.GetFileName(fileBox.Text) == Path.GetFileName(file), AppSession.Wait, throwOnTimeout: false).Success,
             "The form shows " + fileBox.Text);
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
         app.Find("ObjectTree");
 

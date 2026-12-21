@@ -39,7 +39,7 @@ public sealed partial class ShellTests
         Assert.Equal("The file is made when you connect", AppSession.WaitForText(status, text => text.Length > 0));
         app.Screenshot($"109-new-{engine}-file-named", form);
 
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         // The status is read only while the form is still open, since a closed form's elements are gone.
         if (!Retry.WhileFalse(() => !app.HasWindow("New connection"), AppSession.Wait, throwOnTimeout: false).Success)
         {
@@ -69,7 +69,7 @@ public sealed partial class ShellTests
             AppSession.WaitForText(app.Find("FormStatus", form), text => text.Length > 0));
         app.Screenshot("111-new-file-exists", form);
 
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
         app.FindByName("Album", app.Find("ObjectTree"));
     }
@@ -92,7 +92,7 @@ public sealed partial class ShellTests
 
         // Another program makes the file between the form's check and Connect.
         Assert.Equal(file, AppSession.SampleDatabase(app.DataFolder));
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
 
         app.WaitForClose("New connection");
         app.FindByName("Album", app.Find("ObjectTree"));

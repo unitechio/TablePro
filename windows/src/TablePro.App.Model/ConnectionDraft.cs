@@ -37,6 +37,14 @@ public enum FieldProblem
 
 public sealed record FieldError(FormField Field, FieldProblem Problem);
 
+// How long the database password is kept, as DataGrip's Save list names it. Until restart needs a
+// session-only secret store the core does not have yet, so only these two are offered.
+public enum PasswordSavePolicy
+{
+    Forever,
+    Never,
+}
+
 // Numbers stay text as typed, so Validate can name the field that does not parse.
 public sealed class ConnectionDraft
 {
@@ -110,6 +118,8 @@ public sealed class ConnectionDraft
 
     // Left empty while editing, the stored password stays.
     public string Password { get; set; } = string.Empty;
+
+    public PasswordSavePolicy PasswordSave { get; set; } = PasswordSavePolicy.Forever;
 
     public bool UseSsh { get; set; }
 
@@ -552,7 +562,12 @@ public sealed class ConnectionDraft
     }
 
     // A new connection saves even an empty password, for a server that takes none; an edit keeps the stored one.
-    public ConnectionSecrets Secrets()
+    // A test signs in with what was typed whatever the Save policy says; only a save honours Never.
+    public ConnectionSecrets Secrets() => Secrets(saving: false);
+
+    public ConnectionSecrets SaveSecrets() => Secrets(saving: true);
+
+    private ConnectionSecrets Secrets(bool saving)
     {
         if (IsFileEngine)
         {
@@ -560,6 +575,12 @@ public sealed class ConnectionDraft
         }
 
         var password = !IntegratedAuth && (IsNew || Password.Length > 0) ? Password : null;
+        if (saving && !IntegratedAuth && PasswordSave == PasswordSavePolicy.Never)
+        {
+            // An empty secret is stored as empty, so Never also clears a password an edit kept.
+            password = string.Empty;
+        }
+
         var sshPassword = UseSsh && SshAuth == SshAuthMethod.Password && (IsNew || SshPassword.Length > 0)
             ? SshPassword
             : null;

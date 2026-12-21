@@ -27,7 +27,8 @@ public sealed partial class ShellTests
         app.Click(app.Find("Engine_sqlite", form), () => app.TryFind("FileBox", form) is not null, form);
         app.Find("FileBox", form).AsTextBox().Text = database;
         app.Find("NameBox", form).AsTextBox().Text = "Kept here";
-        app.Find("SaveButton", form).AsButton().Invoke();
+        app.Find("ApplyButton", form).AsButton().Invoke();
+        app.Find("CancelButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
         var tree = app.Find("ConnectionTree");
 
@@ -46,12 +47,13 @@ public sealed partial class ShellTests
             () => app.TryFindMenuItem("Include in TablePro Sync") is not null);
         app.FindMenuItem("Edit...").Patterns.Invoke.Pattern.Invoke();
         var edit = app.WaitForWindow("Edit connection");
+        app.Click(app.Find("FormTabOptions", edit), () => app.TryFind("OptionsExpander", edit) is { IsOffscreen: false }, edit);
         app.Click(app.Find("OptionsExpander", edit), () => app.TryFind("LocalOnlySwitch", edit) is { IsOffscreen: false }, edit);
         var kept = app.Find("LocalOnlySwitch", edit).AsToggleButton();
         Assert.Equal(ToggleState.On, kept.ToggleState);
         app.Screenshot("261-connection-form-local-only", edit);
         kept.Toggle();
-        app.Find("SaveButton", edit).AsButton().Invoke();
+        app.Find("OkButton", edit).AsButton().Invoke();
         app.WaitForClose("Edit connection");
 
         Assert.True(
@@ -81,6 +83,7 @@ public sealed partial class ShellTests
         Assert.Null(app.TryFindMenuItem("Exclude from TablePro Sync"));
         app.FindMenuItem("Edit...").Patterns.Invoke.Pattern.Invoke();
         var edit = app.WaitForWindow("Edit connection");
+        app.Click(app.Find("FormTabOptions", edit), () => app.TryFind("OptionsExpander", edit) is { IsOffscreen: false }, edit);
         app.Click(app.Find("OptionsExpander", edit), () => app.TryFind("TimeoutBox", edit) is { IsOffscreen: false }, edit);
         Assert.Null(app.TryFind("LocalOnlySwitch", edit));
         app.Find("CancelButton", edit).AsButton().Invoke();

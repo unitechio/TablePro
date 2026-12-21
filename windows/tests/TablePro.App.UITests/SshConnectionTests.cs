@@ -26,6 +26,7 @@ public sealed partial class ShellTests
         // SetValue finishes before Test reads the field; queued keyboard input can arrive after UIA actions.
         app.Find("PasswordInput", form).Patterns.Value.Pattern.SetValue(SshTestEnvironment.DatabasePassword);
 
+        app.Click(app.Find("FormTabSshSsl", form), () => app.TryFind("SshExpander", form) is { IsOffscreen: false }, form);
         app.Find("SshSwitch", form).AsToggleButton().Toggle();
         app.Find("SshHostBox", form).AsTextBox().Text = "127.0.0.1";
         app.Find("SshPortBox", form).AsTextBox().Text = theme == "Light" ? "22220" : "22221";
@@ -39,7 +40,7 @@ public sealed partial class ShellTests
         Assert.Equal("Connected. These settings work.", AppSession.WaitForText(
             app.Find("FormStatus", form), text => text == "Connected. These settings work."));
         app.Screenshot("28-ssh-tested", form);
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
 
         app.FindByName("ssh_proof", app.Find("ObjectTree"));

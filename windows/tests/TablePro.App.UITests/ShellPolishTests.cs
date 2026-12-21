@@ -47,9 +47,8 @@ public sealed partial class ShellTests
         app.Click(app.Find("Engine_sqlite", form), () => app.TryFind("FileBox", form) is not null, form);
         app.Find("FileBox", form).AsTextBox().Text = database;
         app.Find("NameBox", form).AsTextBox().Text = "Colored";
-        app.Click(app.Find("AppearanceExpander", form), () => app.TryFind("ColorBox", form) is { IsOffscreen: false }, form);
         app.Find("ColorBox", form).AsComboBox().Select("Red");
-        app.Find("ConnectButton", form).AsButton().Invoke();
+        app.Find("OkButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
 
         var rail = app.Find("Rail_Colored");
@@ -172,7 +171,8 @@ public sealed partial class ShellTests
         app.Find("PortBox", form).AsTextBox().Text = "1";
         app.Find("UserBox", form).AsTextBox().Text = "nobody";
         app.Find("NameBox", form).AsTextBox().Text = "Asks";
-        app.Find("SaveButton", form).AsButton().Invoke();
+        app.Find("ApplyButton", form).AsButton().Invoke();
+        app.Find("CancelButton", form).AsButton().Invoke();
         app.WaitForClose("New connection");
 
         // The form saved the empty password it was given; taking it away leaves the connection with none saved.
