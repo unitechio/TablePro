@@ -11,8 +11,10 @@ using TablePro.App.Services;
 using TablePro.DataGrid;
 using TablePro.DataGrid.Model;
 using TablePro.Editor;
+using TablePro.Editor.Model;
 using TablePro.Editor.Model.Vim;
 using TablePro.Interop;
+using Windows.System;
 
 namespace TablePro.App.Views;
 
@@ -40,8 +42,10 @@ public sealed partial class QueryTabView
     private bool _closed;
     private DiskChange _diskChange;
 
-    // As read from the file, since the model does not report a reload's or Save As's encoding back.
-    private readonly SqlFileEncoding _encoding;
+    // The encoding the status bar names. The model keeps its own copy and does not report it back,
+    // so the view follows the writes it can see: Save As always writes UTF-8 (QueryTab.SaveAsNewAsync),
+    // a plain save keeps the file's encoding, and a reload adopts the file's encoding again.
+    private SqlFileEncoding _encoding;
 
     // A file is read by the workspace off the UI thread and handed in as onDisk; a restored file tab shows its session
     // text and reads its file once it is in the strip (QueryTab.LoadRestoredFileAsync).
@@ -151,6 +155,8 @@ public sealed partial class QueryTabView
         }
 
         UpdateEditing();
+        InitializeToolbarOverflow();
+        InitializeDataGripKeys();
     }
 
     private async void LoadRestoredFile(SqlFileStamp? stamp, bool unsaved) =>
@@ -189,6 +195,9 @@ public sealed partial class QueryTabView
     internal event EventHandler? HistoryRequested;
 
     internal event EventHandler? SettingsRequested;
+
+    // The toolbar's Services button; the workspace shows its Services tool window.
+    internal event EventHandler? ServicesRequested;
 
     // Explain, Review or Optimize with AI on the editor's menu, or Fix with AI on a refused run; the workspace asks.
     internal event EventHandler<AssistantRequest>? AssistantRequested;
@@ -430,9 +439,42 @@ public sealed partial class QueryTabView
     public Task CloseAsync() => _model.CloseAsync();
 
     // Ctrl+S: the result's rows while the grid has focus and they edit, else the file, as Save As when there is none.
-    public Task<bool> SaveAsync() => GridIsTarget && _model.EditsResult ? _model.SaveRowsAsync() : _model.SaveAsync();
+    public async Task<bool> SaveAsync()
+    {
+        if (GridIsTarget && _model.EditsResult)
+        {
+            return await _model.SaveRowsAsync().ConfigureAwait(true);
+        }
 
-    public Task<bool> SaveAsAsync() => _model.SaveAsAsync();
+        // No file, or the file is gone: the model falls through to Save As, which writes UTF-8.
+        var asNew = _model.FilePath is not { } path || SqlFile.Stamp(path) is null;
+        var saved = await _model.SaveAsync().ConfigureAwait(true);
+        if (saved && asNew)
+        {
+            AdoptEncoding(SqlFileEncoding.Utf8);
+        }
+
+        return saved;
+    }
+
+    public async Task<bool> SaveAsAsync()
+    {
+        var saved = await _model.SaveAsAsync().ConfigureAwait(true);
+        if (saved)
+        {
+            AdoptEncoding(SqlFileEncoding.Utf8);
+        }
+
+        return saved;
+    }
+
+    private void AdoptEncoding(SqlFileEncoding encoding)
+    {
+        _encoding = encoding;
+
+        // The workspace's status bar reads EncodingLabel again on this, even when it did not move.
+        EditorStatusChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     // As the tab shows or its window activates.
     public Task CheckDiskAsync() => _model.CheckDiskAsync();
@@ -453,6 +495,45 @@ public sealed partial class QueryTabView
             SqlText.GoTo(Math.Min(offset, SqlText.Document.Length));
             SqlText.Focus(FocusState.Programmatic);
         });
+    }
+
+    // The gutter keeps a mark per statement line across runs, as DataGrip does; the diagnostic is the
+    // last run's alone, so a run with no placed failure clears it.
+    void IQueryTabView.ShowRunMarks(IReadOnlyList<RunMark> marks, int? errorOffset, string? error)
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        foreach (var mark in marks)
+        {
+            var offset = Math.Clamp(mark.Offset, 0, SqlText.Document.Length);
+            SqlText.MarkExecuted(SqlText.Document.GetLineFromOffset(offset), mark.Elapsed, mark.Succeeded);
+        }
+
+        if (errorOffset is { } at && error is not null)
+        {
+            var start = Math.Clamp(at, 0, SqlText.Document.Length);
+            SqlText.SetDiagnostics([new EditorDiagnostic(start, ErrorWordLength(start), error)]);
+        }
+        else
+        {
+            SqlText.ClearDiagnostics();
+        }
+    }
+
+    // The squiggle underlines the word the server named, or one character where it named punctuation.
+    private int ErrorWordLength(int start)
+    {
+        var text = SqlText.Document.Snapshot();
+        var end = start;
+        while (end < text.Length && (char.IsLetterOrDigit(text[end]) || text[end] == '_'))
+        {
+            end++;
+        }
+
+        return Math.Max(1, end - start);
     }
 
     void IQueryTabView.ShowRefused() => Results.ShowError(Strings.Get("Error_driver_read_only"));
@@ -548,7 +629,28 @@ public sealed partial class QueryTabView
         SqlText.Dispose();
     }
 
-    void IQueryFileView.ReplaceText(string text) => SqlText.Text = text;
+    void IQueryFileView.ReplaceText(string text)
+    {
+        SqlText.Text = text;
+        // The old text's marks and diagnostics name offsets this text does not have.
+        SqlText.ClearExecutionMarks();
+        SqlText.ClearDiagnostics();
+        // A reload and a restored file both land here with the file's text; its encoding is the
+        // file's own again, read off the UI thread since the file can be large.
+        if (_model.FilePath is { } path)
+        {
+            _ = RefreshEncodingAsync(path);
+        }
+    }
+
+    private async Task RefreshEncodingAsync(string path)
+    {
+        var read = await Task.Run(() => SqlFile.TryRead(path)).ConfigureAwait(true);
+        if (!_closed && read is not null && _model.FilePath == path)
+        {
+            AdoptEncoding(read.Format.Encoding);
+        }
+    }
 
     // The picker belongs to the window the tab is in, which a tab window has its own of.
     async Task<string?> IQueryFileView.PickSavePathAsync(string suggestedName, string? folder)
@@ -741,7 +843,8 @@ public sealed partial class QueryTabView
     {
         if (!_model.ShowsDatabases)
         {
-            DatabaseButton.Visibility = Visibility.Collapsed;
+            SetToolIntended(DatabaseButton, false);
+            UpdateToolbarOverflow();
             return;
         }
 
@@ -755,7 +858,8 @@ public sealed partial class QueryTabView
             DatabaseButton,
             Strings.Get(schemas ? "QuerySchemaButtonTip" : "QueryDatabaseButtonTip"));
         DatabaseButton.IsEnabled = _model.CanPickDatabase;
-        DatabaseButton.Visibility = Visibility.Visible;
+        SetToolIntended(DatabaseButton, true);
+        UpdateToolbarOverflow();
     }
 
     // Built each time it opens, since a menu keeps the window it first opened in and a tab can move to another.
@@ -858,7 +962,7 @@ public sealed partial class QueryTabView
     {
         if (_diskChange == DiskChange.Gone)
         {
-            await _model.SaveAsAsync().ConfigureAwait(true);
+            await SaveAsAsync().ConfigureAwait(true);
         }
         else
         {
@@ -888,6 +992,7 @@ public sealed partial class QueryTabView
         SetToolEnabled(CommitToolbarButton, held && canCommit);
         SetToolEnabled(RollbackToolbarButton, held);
         EditorStatusChanged?.Invoke(this, EventArgs.Empty);
+        UpdateToolbarOverflow();
     }
 
     private void OnTx(object sender, RoutedEventArgs e)
@@ -976,9 +1081,61 @@ public sealed partial class QueryTabView
         menu.ShowAt(PlaygroundButton.IsInOverflow ? Commands : PlaygroundButton);
     }
 
-    private async void OnCommit(object sender, RoutedEventArgs e) => await _model.CommitAsync().ConfigureAwait(true);
+    private void OnServices(object sender, RoutedEventArgs e) =>
+        ServicesRequested?.Invoke(this, EventArgs.Empty);
 
-    private async void OnRollBack(object sender, RoutedEventArgs e) => await _model.RollBackAsync().ConfigureAwait(true);
+    private async void OnCommit(object sender, RoutedEventArgs e) =>
+        await CommitTransactionAsync().ConfigureAwait(true);
+
+    private async void OnRollBack(object sender, RoutedEventArgs e) =>
+        await RollBackTransactionAsync().ConfigureAwait(true);
+
+    // The Services panel ends this console's transaction through the same path as its toolbar.
+    internal async Task CommitTransactionAsync()
+    {
+        var held = WorkspaceNotices.Holds(_model.Transaction);
+        await _model.CommitAsync().ConfigureAwait(true);
+        if (held && !WorkspaceNotices.Holds(_model.Transaction))
+        {
+            ShowTxToast(Strings.Get("TxCommittedToast"));
+        }
+    }
+
+    internal async Task RollBackTransactionAsync()
+    {
+        var held = WorkspaceNotices.Holds(_model.Transaction);
+        await _model.RollBackAsync().ConfigureAwait(true);
+        // A cancelled confirmation leaves the transaction held, so no toast follows it.
+        if (held && !WorkspaceNotices.Holds(_model.Transaction))
+        {
+            ShowTxToast(Strings.Get("TxRolledBackToast"));
+        }
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _txToastTimer;
+
+    private void ShowTxToast(string message)
+    {
+        StatusText.Text = message;
+        TxToastBar.Title = message;
+        TxToastBar.Visibility = Visibility.Visible;
+        // Narrator reads an InfoBar when it opens, not when its text changes.
+        TxToastBar.IsOpen = false;
+        TxToastBar.IsOpen = true;
+        _txToastTimer ??= DispatcherQueue.CreateTimer();
+        _txToastTimer.Stop();
+        _txToastTimer.Interval = TimeSpan.FromSeconds(4);
+        _txToastTimer.IsRepeating = false;
+        _txToastTimer.Tick -= OnTxToastTick;
+        _txToastTimer.Tick += OnTxToastTick;
+        _txToastTimer.Start();
+    }
+
+    private void OnTxToastTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        TxToastBar.IsOpen = false;
+        TxToastBar.Visibility = Visibility.Collapsed;
+    }
 
     // Built when asked for, since a menu keeps the window it first opened in and a tab can move to another.
     private void OnGridContextRequested(UIElement sender, ContextRequestedEventArgs args)
@@ -1234,6 +1391,16 @@ public sealed partial class QueryTabView
         DiscardChangesButton.IsEnabled = _model.CanDiscardRows;
         PreviewSqlButton.IsEnabled = _model.CanPreviewRows;
         ExportButton.IsEnabled = !IsRunning && Results.ShownSet is { IsFinished: true };
+        foreach (var tool in new FrameworkElement[]
+                 {
+                     EditSeparator, AddRowButton, DuplicateRowButton, DeleteRowsButton,
+                     SaveChangesButton, DiscardChangesButton, PreviewSqlButton,
+                 })
+        {
+            SetToolIntended(tool, shown == Visibility.Visible);
+        }
+
+        UpdateToolbarOverflow();
     }
 
     private void OnCellEditStarting(object? sender, GridEditStartingEventArgs e)
@@ -1397,6 +1564,7 @@ public sealed partial class QueryTabView
         ToolTipService.SetToolTip(FormatQueryButton, DisplaySettings.Tip(FormatQueryButton.Label, "formatQuery"));
         ToolTipService.SetToolTip(ExportButton, DisplaySettings.Tip(ExportButton.Label, "exportResults"));
         ToolTipService.SetToolTip(PlaygroundButton, PlaygroundButton.Label);
+        ToolTipService.SetToolTip(ServicesButton, ServicesButton.Label);
         ToolTipService.SetToolTip(AddRowButton, DisplaySettings.Tip(AddRowButton.Label, "addRow"));
         ToolTipService.SetToolTip(DuplicateRowButton, DisplaySettings.Tip(DuplicateRowButton.Label, "duplicateRow"));
         ToolTipService.SetToolTip(DeleteRowsButton, DeleteRowsButton.Label);

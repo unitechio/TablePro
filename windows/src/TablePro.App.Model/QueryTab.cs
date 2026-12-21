@@ -34,6 +34,10 @@ public interface IQueryTabView
     // Offered after a failed run whose server said where; the offset counts in DocumentText.
     void ShowErrorPosition(int offset);
 
+    // A typed run ended: one mark per statement that ran, at its offset in DocumentText, and the first
+    // failure's place and words where the server named one, so the editor's gutter can show both.
+    void ShowRunMarks(IReadOnlyList<RunMark> marks, int? errorOffset, string? error);
+
     void ShowRefused();
 
     void ShowTransactionLost();
@@ -91,6 +95,10 @@ public interface IQueryFileView
 
 // A typed run the server refused: its SQL and the words the results pane showed, which Fix with AI sends.
 public sealed record RunFailure(string Statement, string Error);
+
+// One statement a typed run reached, for the editor gutter's check and elapsed time; Offset counts in
+// the document text the run was planned from.
+public sealed record RunMark(int Offset, TimeSpan Elapsed, bool Succeeded);
 
 // The switcher's lists, user databases before the engine's own.
 public sealed record DatabaseChoices(
@@ -810,10 +818,12 @@ public sealed partial class QueryTab : IWorkspaceTab
             if (!_work.IsClosed)
             {
                 // Before AfterRunAsync, whose lost-transaction error would take the bar the offer sits on.
+                int? errorOffset = null;
                 if (origin is { } start
                     && _results.Outcome is QueryOutcome.Failed { Error.Server.Position: { } position }
                     && ErrorOffset(start, sql, position) is { } offset)
                 {
+                    errorOffset = offset;
                     _view.ShowErrorPosition(offset);
                 }
 
@@ -824,6 +834,21 @@ public sealed partial class QueryTab : IWorkspaceTab
                     LastFailure = _results.Outcome is QueryOutcome.Failed failed
                         ? new RunFailure(sql, _view.WordError(failed.Error))
                         : null;
+                    // A run that joins selections has no one origin to mark, and a cancelled run
+                    // reached no verdict; both still clear the last failure's diagnostic.
+                    var marks = origin is { } markStart && _results.Outcome is { } outcome
+                        && outcome is not QueryOutcome.Cancelled
+                        ? new[]
+                        {
+                            new RunMark(
+                                markStart,
+                                outcome is QueryOutcome.Completed completed
+                                    ? completed.Elapsed
+                                    : Stopwatch.GetElapsedTime(started),
+                                outcome is QueryOutcome.Completed),
+                        }
+                        : [];
+                    _view.ShowRunMarks(marks, errorOffset, LastFailure?.Error);
                 }
 
                 await AfterRunAsync().ConfigureAwait(true);
@@ -838,6 +863,16 @@ public sealed partial class QueryTab : IWorkspaceTab
                 ended = record
                     ? new RunEnd(Stopwatch.GetElapsedTime(began), false, _view.WordError(exception.Error), null, null)
                     : null;
+                if (record)
+                {
+                    var errorOffset = origin is { } start && exception.Error.Server?.Position is { } position
+                        ? ErrorOffset(start, sql, position)
+                        : null;
+                    var marks = origin is { } markStart
+                        ? new[] { new RunMark(markStart, Stopwatch.GetElapsedTime(began), false) }
+                        : [];
+                    _view.ShowRunMarks(marks, errorOffset, _view.WordError(exception.Error));
+                }
             }
         }
         finally
@@ -951,8 +986,10 @@ public sealed partial class QueryTab : IWorkspaceTab
             if (!_work.IsClosed)
             {
                 var failure = log.FirstFailure;
+                int? errorOffset = null;
                 if (failure is not null && log.ErrorOffset(failure) is { } offset)
                 {
+                    errorOffset = offset;
                     _view.ShowErrorPosition(offset);
                 }
 
@@ -962,6 +999,7 @@ public sealed partial class QueryTab : IWorkspaceTab
                     && log.Statement(batch) is { } statement
                     ? new RunFailure(statement, _view.WordError(failed.Error))
                     : null;
+                _view.ShowRunMarks(ScriptMarks(log), errorOffset, LastFailure?.Error);
                 await AfterRunAsync().ConfigureAwait(true);
                 if (_resultView is not null && !_work.IsClosed && _results.ResultSetCount > 0)
                 {
@@ -975,6 +1013,8 @@ public sealed partial class QueryTab : IWorkspaceTab
             {
                 _results.ShowError(exception.Error);
                 ended = new RunEnd(Stopwatch.GetElapsedTime(began), false, _view.WordError(exception.Error), null, null);
+                // The script failed before its log could place it, so no mark is honest.
+                _view.ShowRunMarks([], null, null);
             }
         }
         finally
@@ -998,6 +1038,29 @@ public sealed partial class QueryTab : IWorkspaceTab
                 // The run's result stands whether or not the history kept it.
             }
         }
+    }
+
+    // One mark per batch the script reached; a batch's lines share its whole time, and a batch that
+    // never ran or was stopped earns none.
+    private static RunMark[] ScriptMarks(ScriptLog log)
+    {
+        var marks = new Dictionary<int, RunMark>();
+        foreach (var line in log.Lines)
+        {
+            if (line.Batch is not { } batch || batch >= log.Batches.Count
+                || line.Kind is ScriptLineKind.NotRun or ScriptLineKind.Cancelled or ScriptLineKind.Warning)
+            {
+                continue;
+            }
+
+            var succeeded = !line.IsFailure;
+            if (!marks.TryGetValue(batch, out var held) || held.Succeeded && !succeeded)
+            {
+                marks[batch] = new RunMark(log.Batches[batch].Start, line.Elapsed, succeeded);
+            }
+        }
+
+        return [.. marks.Values];
     }
 
     // As the Linux app keeps a run: a timeout is a failure, and a run with no end is not kept.

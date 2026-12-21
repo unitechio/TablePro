@@ -2675,6 +2675,9 @@ New fingerprint: {2}</value>
   <data name="GridMenuOpenReferenced" xml:space="preserve">
     <value>Open referenced row</value>
   </data>
+  <data name="GridMenuGoToReferenced" xml:space="preserve">
+    <value>Go to Referenced Row</value>
+  </data>
   <data name="GridMenuShowReferencing" xml:space="preserve">
     <value>Show referencing rows</value>
   </data>
@@ -12936,7 +12939,7 @@ User: {4}</value>
     <value>Services</value>
   </data>
   <data name="ServicesButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Services panel is not available yet</value>
+    <value>Show or hide the Services panel</value>
   </data>
   <data name="PlaygroundButton.Label" xml:space="preserve">
     <value>Playground</value>
@@ -12970,5 +12973,53 @@ User: {4}</value>
   </data>
   <data name="ConsoleStatusTabs" xml:space="preserve">
     <value>{0}-wide tabs</value>
+  </data>
+  <data name="ServicesTitle.Text" xml:space="preserve">
+    <value>Services</value>
+  </data>
+  <data name="ServicesTree.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Services</value>
+  </data>
+  <data name="ServicesRailTip" xml:space="preserve">
+    <value>Services</value>
+  </data>
+  <data name="ServicesMenuTip" xml:space="preserve">
+    <value>Services options</value>
+  </data>
+  <data name="ServicesHide" xml:space="preserve">
+    <value>Hide Services</value>
+  </data>
+  <data name="ServicesDatabaseDetail" xml:space="preserve">
+    <value>{0} of {1} schemas shown</value>
+  </data>
+  <data name="ServicesSchemaName" xml:space="preserve">
+    <value>Show schema {0} in the explorer</value>
+  </data>
+  <data name="ServicesPickSchemas" xml:space="preserve">
+    <value>Schemas...</value>
+  </data>
+  <data name="ServicesPickDatabase" xml:space="preserve">
+    <value>Database...</value>
+  </data>
+  <data name="ToolbarOverflowButton.Label" xml:space="preserve">
+    <value>More tools</value>
+  </data>
+  <data name="ToolbarOverflowButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>More tools</value>
+  </data>
+  <data name="ResultOverflowButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>More result views</value>
+  </data>
+  <data name="TxCommittedToast" xml:space="preserve">
+    <value>Transaction committed</value>
+  </data>
+  <data name="TxRolledBackToast" xml:space="preserve">
+    <value>Transaction rolled back</value>
+  </data>
+  <data name="ScriptErrorBadgeName_one" xml:space="preserve">
+    <value>{0:N0} failed statement</value>
+  </data>
+  <data name="ScriptErrorBadgeName_other" xml:space="preserve">
+    <value>{0:N0} failed statements</value>
   </data>
 </root>

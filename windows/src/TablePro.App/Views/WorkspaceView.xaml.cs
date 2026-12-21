@@ -251,6 +251,11 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         NameTool(RailSavedButton, Strings.Get("MenuShowSavedQueries.Text"));
         NameTool(RailAssistantButton, Strings.Get("MenuShowAssistant.Text"));
         NameTool(RailTerminalButton, Strings.Get("MenuNewTerminalTab.Text"));
+        NameTool(RailServicesButton, Strings.Get("ServicesRailTip"));
+        NameTool(ServicesCommitButton, Strings.Get("TxMenuCommit"));
+        NameTool(ServicesRollbackButton, Strings.Get("TxMenuRollBack"));
+        NameTool(ServicesMenuButton, Strings.Get("ServicesMenuTip"));
+        NameTool(ServicesHideButton, Strings.Get("ServicesHide"));
         NameTool(ExplorerNewButton, Strings.Get("MenuNewSubmenu"));
         NameTool(
             ExplorerRefreshButton,
@@ -271,6 +276,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
 
     private void UpdateRailTools()
     {
+        RailServicesButton.Opacity = _servicesVisible ? 1 : 0.45;
         RailSavedButton.IsEnabled = CanShowSavedQueries;
         RailSavedButton.Opacity = CanShowSavedQueries ? 1 : 0.45;
         RailAssistantButton.IsEnabled = CanShowAssistant;
@@ -416,6 +422,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         EncodingStatusText.Visibility = shown;
         IndentStatusText.Visibility = shown;
         TxStatusText.Visibility = shown;
+        UpdateServices();
     }
 
     private void OnQueryStatusChanged(object? sender, EventArgs e)
@@ -686,6 +693,32 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         AddQuery(sql, title ?? NextQueryTitle(), null, _defaultDatabase);
 
     private void OnNewConsoleRequested(object? sender, EventArgs e) => NewQueryTab();
+
+    private void OnServicesRequested(object? sender, EventArgs e)
+    {
+        if (!ObjectsVisible)
+        {
+            ToggleObjects();
+        }
+
+        if (!_servicesVisible)
+        {
+            ToggleServices();
+        }
+    }
+
+    // A middle click closes the tab it lands on, as DataGrip's strip does; the close still asks
+    // about a held transaction and unsaved text through CloseTabAsync.
+    private async void OnTabPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is TabViewItem item
+            && e.GetCurrentPoint(item).Properties.IsMiddleButtonPressed
+            && !ReferenceEquals(_renaming?.Item, item))
+        {
+            e.Handled = true;
+            await CloseTabAsync(item).ConfigureAwait(true);
+        }
+    }
 
     private async void OnHistoryRequested(object? sender, EventArgs e) =>
         await ShowHistoryAsync(focus: true).ConfigureAwait(true);
@@ -1613,6 +1646,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         item.ContextRequested += OnTabContextRequested;
         item.KeyDown += OnTabKeyDown;
         item.DoubleTapped += OnTabDoubleTapped;
+        item.PointerPressed += OnTabPointerPressed;
         if (item.Content is ITabContent content)
         {
             content.StateChanged += OnTabStateChanged;
@@ -1649,6 +1683,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             query.CanSaveQuery = CanShowSavedQueries;
             query.SaveQueryRequested += OnSaveQueryRequested;
             query.NewConsoleRequested += OnNewConsoleRequested;
+            query.ServicesRequested += OnServicesRequested;
             query.HistoryRequested += OnHistoryRequested;
             query.SettingsRequested += OnSettingsRequested;
             query.OpenFilesRequested += OnOpenFilesRequested;
@@ -1680,6 +1715,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
 
         Tabs.SelectedItem = item;
         UpdateElsewhereBar();
+        UpdateServices();
         CommandsChanged?.Invoke(this, EventArgs.Empty);
         SessionChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -1704,6 +1740,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         item.ContextRequested -= OnTabContextRequested;
         item.KeyDown -= OnTabKeyDown;
         item.DoubleTapped -= OnTabDoubleTapped;
+        item.PointerPressed -= OnTabPointerPressed;
         if (item.Content is ITabContent content)
         {
             content.StateChanged -= OnTabStateChanged;
@@ -1745,6 +1782,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             query.HistoryRecorded -= OnHistoryRecorded;
             query.SaveQueryRequested -= OnSaveQueryRequested;
             query.NewConsoleRequested -= OnNewConsoleRequested;
+            query.ServicesRequested -= OnServicesRequested;
             query.HistoryRequested -= OnHistoryRequested;
             query.SettingsRequested -= OnSettingsRequested;
             query.OpenFilesRequested -= OnOpenFilesRequested;

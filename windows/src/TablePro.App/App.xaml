@@ -49,6 +49,11 @@
                     <SolidColorBrush x:Key="DesignSyntaxNumberBrush" Color="#098658" />
                     <SolidColorBrush x:Key="DesignSyntaxCommentBrush" Color="#008000" />
                     <SolidColorBrush x:Key="DesignSyntaxIdentifierBrush" Color="#001080" />
+                    <SolidColorBrush x:Key="DesignScrollThumbBrush" Color="#B8BABE" />
+                    <SolidColorBrush x:Key="DesignScrollThumbHoverBrush" Color="#9A9DA3" />
+                    <SolidColorBrush x:Key="DesignFindMatchBrush" Color="#99FFEB3B" />
+                    <SolidColorBrush x:Key="DesignFindCurrentBrush" Color="#CCFF9632" />
+                    <SolidColorBrush x:Key="DesignEditorFindMatchBrush" Color="#80FFD54F" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <Color x:Key="ConnectionColor_blue">#60CDFF</Color>
@@ -88,6 +93,11 @@
                     <SolidColorBrush x:Key="DesignSyntaxNumberBrush" Color="#2AACB8" />
                     <SolidColorBrush x:Key="DesignSyntaxCommentBrush" Color="#7A7E85" />
                     <SolidColorBrush x:Key="DesignSyntaxIdentifierBrush" Color="#BCBEC4" />
+                    <SolidColorBrush x:Key="DesignScrollThumbBrush" Color="#4E5157" />
+                    <SolidColorBrush x:Key="DesignScrollThumbHoverBrush" Color="#5F6268" />
+                    <SolidColorBrush x:Key="DesignFindMatchBrush" Color="#66C8A800" />
+                    <SolidColorBrush x:Key="DesignFindCurrentBrush" Color="#B3D86A00" />
+                    <SolidColorBrush x:Key="DesignEditorFindMatchBrush" Color="#80A27A00" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <!-- DesignTokens spacing, radius and font sizes, mirrored for XAML. -->
@@ -102,6 +112,11 @@
             <x:Double x:Key="DesignFontSizeSmall">12</x:Double>
             <x:Double x:Key="DesignFontSizeBody">13</x:Double>
             <x:Double x:Key="DesignFontSizeEditor">13</x:Double>
+            <x:Double x:Key="DesignScrollBarWidth">8</x:Double>
+            <x:Double x:Key="DesignScrollBarHoverWidth">12</x:Double>
+            <x:Double x:Key="DesignGridRowHeight">24</x:Double>
+            <x:Double x:Key="DesignGridHeaderHeight">28</x:Double>
+            <x:Double x:Key="DesignGridGutterWidth">40</x:Double>
             <!-- Object trees sit at DataGrip's density: more rows on screen, still a full click target. -->
             <Style TargetType="TreeViewItem">
                 <Setter Property="MinHeight" Value="22" />
@@ -124,6 +139,31 @@
                 <Setter Property="MinHeight" Value="28" />
                 <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
                 <Setter Property="Padding" Value="12,4,12,4" />
+            </Style>
+            <Style TargetType="ToggleMenuFlyoutItem">
+                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
+                <Setter Property="Padding" Value="12,4,12,4" />
+            </Style>
+            <Style TargetType="RadioMenuFlyoutItem">
+                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
+                <Setter Property="Padding" Value="12,4,12,4" />
+            </Style>
+            <Style TargetType="MenuFlyoutSeparator">
+                <Setter Property="Margin" Value="4,2" />
+            </Style>
+            <!-- Flyouts and dropdowns share the menu's panel, border and radius tokens. -->
+            <Style TargetType="FlyoutPresenter">
+                <Setter Property="Background" Value="{ThemeResource DesignPanelBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource DesignBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{StaticResource DesignControlCornerRadius}" />
+            </Style>
+            <Style TargetType="ComboBox">
+                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
+                <Setter Property="CornerRadius" Value="{StaticResource DesignControlCornerRadius}" />
             </Style>
             <!-- The spacing the Windows settings guidance gives between setting cards. -->
             <x:Double x:Key="SettingsCardSpacing">4</x:Double>

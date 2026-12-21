@@ -95,6 +95,9 @@
                     <Button x:Name="RailExplorerButton" AutomationProperties.AutomationId="RailExplorerButton" Click="OnRailExplorer" Style="{StaticResource RailToolButton}">
                         <FontIcon FontSize="16" Glyph="&#xE1D3;" />
                     </Button>
+                    <Button x:Name="RailServicesButton" AutomationProperties.AutomationId="RailServicesButton" Click="OnRailServices" Style="{StaticResource RailToolButton}">
+                        <FontIcon FontSize="16" Glyph="&#xE713;" />
+                    </Button>
                     <Button x:Name="RailHistoryButton" AutomationProperties.AutomationId="RailHistoryButton" Click="OnRailHistory" Style="{StaticResource RailToolButton}">
                         <SymbolIcon Symbol="Clock" />
                     </Button>
@@ -124,6 +127,8 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition x:Name="ServicesRow" Height="168" MinHeight="72" MaxHeight="420" />
                 </Grid.RowDefinitions>
 
                 <TextBlock
@@ -229,7 +234,7 @@
                                     </Viewbox>
                                     <TextBlock Text="{x:Bind Title}" TextDecorations="{x:Bind TitleDecorations, Mode=OneWay}" VerticalAlignment="Center" />
                                     <TextBlock
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Foreground="{ThemeResource DesignTextSecondaryBrush}"
                                         Text="{x:Bind Detail}"
                                         VerticalAlignment="Center" />
                                     <Button
@@ -247,7 +252,7 @@
                                     <!-- A change held until Save, as the Mac's sidebar marks one. -->
                                     <FontIcon
                                         FontSize="12"
-                                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                        Foreground="{ThemeResource DesignPendingBrush}"
                                         Glyph="{x:Bind PendingGlyph, Mode=OneWay}"
                                         ToolTipService.ToolTip="{x:Bind PendingTip, Mode=OneWay}"
                                         VerticalAlignment="Center"
@@ -277,12 +282,12 @@
                                 </Viewbox>
                                 <TextBlock Text="{x:Bind Title}" TextDecorations="{x:Bind TitleDecorations, Mode=OneWay}" VerticalAlignment="Center" />
                                 <TextBlock
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Foreground="{ThemeResource DesignTextSecondaryBrush}"
                                     Text="{x:Bind Detail}"
                                     VerticalAlignment="Center" />
                                 <FontIcon
                                     FontSize="12"
-                                    Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                    Foreground="{ThemeResource DesignPendingBrush}"
                                     Glyph="{x:Bind PendingGlyph, Mode=OneWay}"
                                     ToolTipService.ToolTip="{x:Bind PendingTip, Mode=OneWay}"
                                     VerticalAlignment="Center"
@@ -296,9 +301,90 @@
                     x:Name="NoMatchesText"
                     Grid.Row="5"
                     Margin="16"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Foreground="{ThemeResource DesignTextSecondaryBrush}"
                     TextWrapping="Wrap"
                     Visibility="Collapsed" />
+
+                <!-- Services under the explorer, as DataGrip docks it: database, group, data source, consoles. -->
+                <toolkit:GridSplitter
+                    x:Name="ServicesSplitter"
+                    Grid.Row="6"
+                    Height="8"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="ServicesSplitter"
+                    ResizeBehavior="PreviousAndNext"
+                    ResizeDirection="Rows" />
+                <Grid
+                    x:Name="ServicesPane"
+                    Grid.Row="7"
+                    Background="{ThemeResource SidebarBackgroundBrush}"
+                    BorderBrush="{ThemeResource ToolbarBorderBrush}"
+                    BorderThickness="0,1,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="8,4,4,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            x:Uid="ServicesTitle"
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            TextTrimming="CharacterEllipsis" />
+                        <Button
+                            x:Name="ServicesCommitButton"
+                            Grid.Column="1"
+                            AutomationProperties.AutomationId="ServicesCommitButton"
+                            Click="OnServicesCommit"
+                            IsEnabled="False"
+                            Opacity="0.45"
+                            Style="{StaticResource ExplorerToolButton}">
+                            <SymbolIcon Symbol="Accept" />
+                        </Button>
+                        <Button
+                            x:Name="ServicesRollbackButton"
+                            Grid.Column="2"
+                            AutomationProperties.AutomationId="ServicesRollbackButton"
+                            Click="OnServicesRollback"
+                            IsEnabled="False"
+                            Opacity="0.45"
+                            Style="{StaticResource ExplorerToolButton}">
+                            <SymbolIcon Symbol="Undo" />
+                        </Button>
+                        <Button
+                            x:Name="ServicesMenuButton"
+                            Grid.Column="3"
+                            AutomationProperties.AutomationId="ServicesMenuButton"
+                            Click="OnServicesMenu"
+                            Style="{StaticResource ExplorerToolButton}">
+                            <FontIcon FontSize="14" Glyph="&#xE712;" />
+                        </Button>
+                        <Button
+                            x:Name="ServicesHideButton"
+                            Grid.Column="4"
+                            AutomationProperties.AutomationId="ServicesHideButton"
+                            Click="OnServicesHide"
+                            Style="{StaticResource ExplorerToolButton}">
+                            <SymbolIcon Symbol="Cancel" />
+                        </Button>
+                    </Grid>
+                    <TreeView
+                        x:Name="ServicesTree"
+                        x:Uid="ServicesTree"
+                        Grid.Row="1"
+                        AutomationProperties.AutomationId="ServicesTree"
+                        CanDragItems="False"
+                        CanReorderItems="False"
+                        ItemInvoked="OnServicesItemInvoked"
+                        SelectionMode="Single" />
+                </Grid>
             </Grid>
 
             <Grid Grid.Column="2">
@@ -407,7 +493,7 @@
             <Border
                 x:Name="SideHost"
                 Grid.Column="3"
-                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderBrush="{ThemeResource DesignBorderBrush}"
                 BorderThickness="1,0,0,0"
                 Visibility="Collapsed" />
 
@@ -443,14 +529,14 @@
                         AutomationProperties.AutomationId="BreadcrumbText"
                         VerticalAlignment="Center"
                         FontSize="12"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Foreground="{ThemeResource DesignTextSecondaryBrush}"
                         TextTrimming="CharacterEllipsis" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-                        <TextBlock x:Name="CaretStatusText" AutomationProperties.AutomationId="CaretStatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock x:Name="LineEndingStatusText" AutomationProperties.AutomationId="LineEndingStatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock x:Name="EncodingStatusText" AutomationProperties.AutomationId="EncodingStatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock x:Name="IndentStatusText" AutomationProperties.AutomationId="IndentStatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock x:Name="TxStatusText" AutomationProperties.AutomationId="TxStatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="CaretStatusText" AutomationProperties.AutomationId="CaretStatusText" FontSize="12" Foreground="{ThemeResource DesignTextSecondaryBrush}" />
+                        <TextBlock x:Name="LineEndingStatusText" AutomationProperties.AutomationId="LineEndingStatusText" FontSize="12" Foreground="{ThemeResource DesignTextSecondaryBrush}" />
+                        <TextBlock x:Name="EncodingStatusText" AutomationProperties.AutomationId="EncodingStatusText" FontSize="12" Foreground="{ThemeResource DesignTextSecondaryBrush}" />
+                        <TextBlock x:Name="IndentStatusText" AutomationProperties.AutomationId="IndentStatusText" FontSize="12" Foreground="{ThemeResource DesignTextSecondaryBrush}" />
+                        <TextBlock x:Name="TxStatusText" AutomationProperties.AutomationId="TxStatusText" FontSize="12" Foreground="{ThemeResource DesignTextSecondaryBrush}" />
                     </StackPanel>
                 </Grid>
             </Border>

@@ -756,6 +756,11 @@ internal sealed class FakeQueryView : IQueryTabView
 
     public void ShowErrorPosition(int offset) => Shown.Add($"error at {offset}");
 
+    public List<(IReadOnlyList<RunMark> Marks, int? ErrorOffset, string? Error)> RunMarks { get; } = [];
+
+    public void ShowRunMarks(IReadOnlyList<RunMark> marks, int? errorOffset, string? error) =>
+        RunMarks.Add((marks, errorOffset, error));
+
     public void ShowRefused() => Shown.Add("refused");
 
     public void ShowTransactionLost() => Shown.Add("transaction lost");

@@ -60,6 +60,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
     {
         InitializeComponent();
         InitializeFind();
+        InitializeResultOverflow();
         Grid.SetRow(_jsonView, 2);
         Grid.SetColumn(_jsonView, 1);
         ResultsArea.Children.Add(_jsonView);
@@ -707,6 +708,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
 
         _log = null;
         _scriptRun = null;
+        UpdateScriptErrorBadge();
         _listing = true;
         try
         {
@@ -732,6 +734,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
             ScriptList.Items.Add(LineItem(log.Lines[index]));
         }
 
+        UpdateScriptErrorBadge();
         ShowResultViews();
     }
 
@@ -1264,7 +1267,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         ScriptPane.Visibility = _log is not null && !_showsPlan && ShowsScriptList
             ? Visibility.Visible
             : Visibility.Collapsed;
-        ScriptListButton.Visibility = _log is not null ? Visibility.Visible : Visibility.Collapsed;
+        SetResultToolIntended(ScriptListButton, _log is not null);
         ScriptListButton.IsChecked = ShowsScriptList;
         if (_showsPlan)
         {
@@ -1283,6 +1286,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         _jsonView.Visibility = shown && _showsJson ? Visibility.Visible : Visibility.Collapsed;
         Placeholder.Visibility = shown ? Visibility.Collapsed : Visibility.Visible;
         BottomBar.Visibility = shown && _view == ResultsView.Results ? Visibility.Visible : Visibility.Collapsed;
+        UpdateResultOverflow();
     }
 
     private void OnScriptPaneClose(object sender, RoutedEventArgs e) => SetScriptListShown(false);

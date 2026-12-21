@@ -8,19 +8,19 @@
     <!-- A script line's glyph takes its state's color, which follows the theme. -->
     <UserControl.Resources>
         <Style x:Key="ScriptGlyphDone" TargetType="FontIcon">
-            <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource DesignGreenBrush}" />
         </Style>
         <Style x:Key="ScriptGlyphFailed" TargetType="FontIcon">
-            <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource DesignRedBrush}" />
         </Style>
         <Style x:Key="ScriptGlyphCaution" TargetType="FontIcon">
-            <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource DesignPendingBrush}" />
         </Style>
         <Style x:Key="ScriptGlyphQuiet" TargetType="FontIcon">
-            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource DesignTextSecondaryBrush}" />
         </Style>
         <Style x:Key="ScriptLineDetail" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
-            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource DesignTextSecondaryBrush}" />
         </Style>
     </UserControl.Resources>
 
@@ -90,10 +90,26 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock
-                        x:Uid="ScriptResultsHeader"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource CaptionTextBlockStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <TextBlock
+                            x:Uid="ScriptResultsHeader"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CaptionTextBlockStyle}" />
+                        <!-- Failed statements count here, as DataGrip badges its Output tool window. -->
+                        <Border
+                            x:Name="ScriptErrorBadge"
+                            Padding="5,0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="ScriptErrorBadge"
+                            Background="{ThemeResource DesignRedBrush}"
+                            CornerRadius="7"
+                            Visibility="Collapsed">
+                            <TextBlock
+                                x:Name="ScriptErrorBadgeText"
+                                FontSize="11"
+                                Foreground="{ThemeResource DesignBackgroundBrush}" />
+                        </Border>
+                    </StackPanel>
                     <Button
                         x:Name="ScriptPaneClose"
                         x:Uid="ScriptResultsClose"
@@ -142,7 +158,7 @@
                 VerticalAlignment="Center"
                 AutomationProperties.AutomationId="ResultsPlaceholder"
                 AutomationProperties.LiveSetting="Polite"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Foreground="{ThemeResource DesignTextSecondaryBrush}"
                 TextAlignment="Center"
                 TextWrapping="Wrap" />
         </Grid>
@@ -169,14 +185,17 @@
             Background="{ThemeResource ToolbarBackgroundBrush}"
             BorderBrush="{ThemeResource ToolbarBorderBrush}"
             BorderThickness="0,1,0,0"
+            SizeChanged="OnBottomBarSizeChanged"
             Visibility="Collapsed">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <SelectorBar
+                x:Name="ResultModesBar"
                 x:Uid="ResultModes"
                 AutomationProperties.AutomationId="ResultModes"
                 SelectionChanged="OnResultModeChanged">
@@ -190,7 +209,7 @@
                     AutomationProperties.AutomationId="ResultsJsonView" />
             </SelectorBar>
             <!-- The result turned on its side, one row as a record, one cell whole, the selection's figures. -->
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+            <StackPanel x:Name="ResultTools" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
                 <ToggleButton
                     x:Name="ScriptListButton"
                     x:Uid="ScriptListButton"
@@ -233,19 +252,31 @@
                     FontSize="12"
                     Click="OnAggregateView" />
             </StackPanel>
+            <!-- What a narrow bar cannot fit waits here, in bar order, as DataGrip's overflow does. -->
+            <Button
+                x:Uid="ResultOverflowButton"
+                x:Name="ResultOverflowButton"
+                Grid.Column="2"
+                AutomationProperties.AutomationId="ResultOverflowButton"
+                Background="Transparent"
+                BorderThickness="0"
+                Click="OnResultOverflow"
+                Visibility="Collapsed">
+                <FontIcon FontSize="14" Glyph="&#xE712;" />
+            </Button>
             <!-- How many rows the grid holds, as DataGrip's status line reads; the summary sits after it. -->
             <TextBlock
                 x:Name="RowsRetrievedText"
-                Grid.Column="2"
+                Grid.Column="3"
                 Margin="8,0"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
                 AutomationProperties.AutomationId="ResultsRowsRetrieved"
                 FontSize="12"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                Foreground="{ThemeResource DesignTextSecondaryBrush}" />
             <DropDownButton
                 x:Name="SummaryButton"
-                Grid.Column="3"
+                Grid.Column="4"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
                 AutomationProperties.AutomationId="SelectionSummary"
