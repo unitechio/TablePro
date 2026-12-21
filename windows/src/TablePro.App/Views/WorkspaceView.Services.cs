@@ -19,7 +19,7 @@ public sealed partial class WorkspaceView
 
     // What a Services row stands for; a schema row ticks the schema in and out of the explorer,
     // a console row selects its tab.
-    private sealed record ServicesRow(string Kind, string? Schema, TabViewItem? Tab);
+    private sealed record ServicesTreeRow(string Kind, string? Schema, TabViewItem? Tab);
 
     private void OnRailServices(object sender, RoutedEventArgs e)
     {
@@ -140,7 +140,7 @@ public sealed partial class WorkspaceView
             source.Children.Add(new TreeViewNode
             {
                 Content = ServicesContent(
-                    Symbol.Document, query.Title, detail, new ServicesRow("console", null, item)),
+                    Symbol.Document, query.Title, detail, new ServicesTreeRow("console", null, item)),
             });
         }
 
@@ -171,7 +171,7 @@ public sealed partial class WorkspaceView
             VerticalAlignment = VerticalAlignment.Center,
         });
         panel.Children.Add(box);
-        panel.Tag = new ServicesRow("schema", schema, null);
+        panel.Tag = new ServicesTreeRow("schema", schema, null);
         return new TreeViewNode { Content = panel };
     }
 
@@ -204,7 +204,7 @@ public sealed partial class WorkspaceView
 
     private void OnServicesItemInvoked(TreeView sender, TreeViewItemInvokedEventArgs args)
     {
-        if (args.InvokedItem is TreeViewNode { Content: FrameworkElement { Tag: ServicesRow row } })
+        if (args.InvokedItem is TreeViewNode { Content: FrameworkElement { Tag: ServicesTreeRow row } })
         {
             if (row.Tab is { } tab)
             {
