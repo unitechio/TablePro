@@ -48,8 +48,13 @@ internal static class GridMenus
         return item;
     }
 
-    public static MenuFlyoutItem Copy(DataGridView grid) =>
-        Item("GridMenuCopy", grid.RowCount > 0, async () => await grid.CopySelectionAsync().ConfigureAwait(true), Symbol.Copy);
+    public static MenuFlyoutItem Copy(DataGridView grid)
+    {
+        var item = Item(
+            "GridMenuCopy", grid.RowCount > 0, async () => await grid.CopySelectionAsync().ConfigureAwait(true), Symbol.Copy);
+        item.KeyboardAcceleratorTextOverride = DisplaySettings.KeyLabel("copy");
+        return item;
+    }
 
     // Copy, Copy with headers and, over a set's rows, Copy as with the formats the Edit menu has.
     public static void AddCopies(MenuFlyout menu, DataGridView grid, GridRowsClipboard? rows)
@@ -59,6 +64,7 @@ internal static class GridMenus
             "GridMenuCopyWithHeaders",
             grid.RowCount > 0,
             async () => await grid.CopySelectionAsync(withHeaders: true).ConfigureAwait(true));
+        headers.KeyboardAcceleratorTextOverride = DisplaySettings.KeyLabel("copyWithHeaders");
         AutomationProperties.SetAutomationId(headers, "GridMenuCopyWithHeaders");
         menu.Items.Add(headers);
         if (rows is null)
@@ -87,6 +93,7 @@ internal static class GridMenus
     public static MenuFlyoutItem Paste(GridRowsClipboard rows)
     {
         var item = Item("GridMenuPaste", rows.CanPaste, async () => await rows.PasteAsync().ConfigureAwait(true), Symbol.Paste);
+        item.KeyboardAcceleratorTextOverride = DisplaySettings.KeyLabel("paste");
         AutomationProperties.SetAutomationId(item, "GridMenuPaste");
         return item;
     }
@@ -160,6 +167,7 @@ internal static class GridMenus
         AutomationProperties.SetAutomationId(goTo, "GridMenuGoToRow");
         menu.Items.Add(goTo);
         var find = Item("GridMenuFind", results.CanFind, results.OpenFind, Symbol.Find);
+        find.KeyboardAcceleratorTextOverride = DisplaySettings.KeyLabel("find");
         AutomationProperties.SetAutomationId(find, "GridMenuFind");
         menu.Items.Add(find);
         var clipboard = Item(

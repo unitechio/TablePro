@@ -586,6 +586,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
             if (ReferenceEquals(held, _picked))
             {
                 ResultGrid.RowsChanged();
+                UpdateRowsRetrieved();
                 TintedRowsChanged(rowsArrived: true);
                 QueueJson(rowsArrived: true);
                 if (ended)
@@ -1419,9 +1420,17 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         }
     }
 
+    // The rows held, or the rows a local filter leaves; a transpose still names the base rows.
+    private void UpdateRowsRetrieved()
+    {
+        var rows = LocalFilterActive ? ResultGrid.RowCount : _baseData?.RowCount ?? ResultGrid.RowCount;
+        RowsRetrievedText.Text = Strings.Format("JsonRows", rows);
+    }
+
     // One cell says no more than itself, so the readout waits for two; each change stops the count before it.
     private void QueueSummary()
     {
+        UpdateRowsRetrieved();
         _summing?.Cancel();
         _summing = null;
         var range = ResultGrid.SelectionRange;

@@ -89,12 +89,14 @@ public sealed partial class DataGridView
             case VirtualKey.A when control:
                 SelectAll();
                 return true;
-            // Ctrl+Shift+C is Copy with headers, the menu's key.
+            case VirtualKey.C when control && shift:
+                _ = CopySelectionAsync(withHeaders: true);
+                return true;
             case VirtualKey.C when control && !shift:
             case VirtualKey.Insert when control && !shift:
                 _ = CopySelectionAsync();
                 return true;
-            // Typing does not start an edit, as on macOS.
+            // Typing starts an edit with the typed text, as DataGrip does; OnCharacterReceived takes it.
             case VirtualKey.F2 when !control && !shift:
             case VirtualKey.Enter when !control && !shift:
                 if (!IsEditable)
@@ -438,6 +440,7 @@ public sealed partial class DataGridView
 
     private void InitializeInput()
     {
+        CharacterReceived += OnCharacterReceived;
         _content.PointerPressed += (_, e) => OnPanePressed(e, frozen: false);
         _frozenContent.PointerPressed += (_, e) => OnPanePressed(e, frozen: true);
         _content.PointerMoved += (_, e) => OnPaneMoved(e, frozen: false);

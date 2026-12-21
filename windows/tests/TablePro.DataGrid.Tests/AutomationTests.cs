@@ -38,7 +38,7 @@ public sealed class AutomationTests
         Assert.Equal(AutomationControlType.DataItem, far.GetAutomationControlType());
         Assert.Equal((999_999, 199), (far.Row, far.Column));
         Assert.Same(far, peer.Cell(999_999, 199));
-        Assert.Equal("NULL", peer.Cell(0, 3).GetName());
+        Assert.Equal("[NULL]", peer.Cell(0, 3).GetName());
         var near = peer.Cell(2, 4);
         Assert.False(near.IsOffscreen());
         Assert.True(near.GetBoundingRectangle().Width > 0);
@@ -58,7 +58,7 @@ public sealed class AutomationTests
         var grid = await WinUiHost.ShowAsync(new SyntheticData());
         var peer = (DataGridAutomationPeer)FrameworkElementAutomationPeer.CreatePeerForElement(grid);
         var cell = peer.Cell(0, 3);
-        Assert.Equal("NULL", cell.GetName());
+        Assert.Equal("[NULL]", cell.GetName());
 
         grid.NullText = "(null)";
         Assert.Equal("(null)", cell.GetName());
@@ -66,8 +66,8 @@ public sealed class AutomationTests
         Assert.Equal("r1c3", peer.Cell(1, 3).GetName());
 
         grid.NullText = "";
-        Assert.Equal("NULL", grid.NullText);
-        Assert.Equal("NULL", cell.GetName());
+        Assert.Equal("[NULL]", grid.NullText);
+        Assert.Equal("[NULL]", cell.GetName());
     });
 
     // A cell peer held across a new result reads the new data, or empty and off screen where the data lacks it.

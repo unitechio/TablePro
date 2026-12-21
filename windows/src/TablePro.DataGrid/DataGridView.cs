@@ -26,7 +26,10 @@ namespace TablePro.DataGrid;
 public sealed partial class DataGridView : UserControl, IGridWindow
 {
     private const double OriginStep = 4096;
-    private const double BaseRowHeight = 32;
+    private const double BaseRowHeight = 24;
+    private const double BaseHeaderHeight = 28;
+    private const double BaseGutterWidth = 40;
+    private const double BaseTextBoxHeight = 32;
     private const int ContentSampleRows = 30;
     private const int ContentSampleRowsWide = 10;
     private const int ContentSampleWideColumns = 50;
@@ -78,7 +81,8 @@ public sealed partial class DataGridView : UserControl, IGridWindow
     private float _scale = 1;
     private double _textScale = 1;
     private double _rowHeight = BaseRowHeight;
-    private double _headerHeight = BaseRowHeight;
+    private double _headerHeight = BaseHeaderHeight;
+    private double _textBoxHeight = BaseTextBoxHeight;
     private GridRowHeight _rowHeightChoice = GridRowHeight.Normal;
     private Interop.GridDateFormat _dateFormat;
     private bool _alternatesRows;
@@ -268,7 +272,8 @@ public sealed partial class DataGridView : UserControl, IGridWindow
         get => _nullText;
         set
         {
-            var text = string.IsNullOrEmpty(value) ? CellPainter.NullWord : value;
+            // The settings' default word shows bracketed, as DataGrip shows a NULL; a custom text stays as set.
+            var text = string.IsNullOrEmpty(value) || value == "NULL" ? CellPainter.NullWord : value;
             if (string.Equals(_nullText, text, StringComparison.Ordinal))
             {
                 return;
@@ -327,7 +332,7 @@ public sealed partial class DataGridView : UserControl, IGridWindow
         }
     }
 
-    // Grows with the cell font as the pitch always did; the header keeps the Normal height.
+    // Grows with the cell font as the pitch always did; the header keeps its own height.
     public GridRowHeight RowHeightChoice
     {
         get => _rowHeightChoice;
@@ -741,12 +746,13 @@ public sealed partial class DataGridView : UserControl, IGridWindow
         ColumnsChanged(anchor);
     }
 
-    // 32 px rows for the 14 px font at 100% at Normal, growing with both, as a TextBlock cell's would.
+    // 24 px rows and a 28 px header for the 14 px font at 100% at Normal, growing with both, as DataGrip's grid.
     private void MeasurePitch()
     {
         var grow = _textScale * _cellFontSize / BaseFontSize;
         _rowHeight = Math.Ceiling(GridRowHeights.AtBaseFont(_rowHeightChoice) * grow);
-        _headerHeight = Math.Ceiling(BaseRowHeight * grow);
+        _headerHeight = Math.Ceiling(BaseHeaderHeight * grow);
+        _textBoxHeight = Math.Ceiling(BaseTextBoxHeight * grow);
     }
 
     private float CellFontPixels => (float)(_cellFontSize * _textScale);
@@ -967,7 +973,10 @@ public sealed partial class DataGridView : UserControl, IGridWindow
         _rowNumberDigits = digits;
         Span<char> zeros = stackalloc char[digits];
         zeros.Fill('0');
-        _columns.RowHeaderWidth = Math.Ceiling(Painter.Measure(zeros)) + (CellPainter.RowNumberPadding * 2) + 1;
+        // DataGrip's 40 px gutter at the base font, wider only where the row numbers need it.
+        var gutter = BaseGutterWidth * _textScale * _cellFontSize / BaseFontSize;
+        _columns.RowHeaderWidth = Math.Max(Math.Ceiling(gutter),
+            Math.Ceiling(Painter.Measure(zeros)) + (CellPainter.RowNumberPadding * 2) + 1);
         _layoutVersion++;
     }
 

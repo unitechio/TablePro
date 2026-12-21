@@ -33,6 +33,9 @@ public enum CellState : ushort
 
     // A value the driver could not read: the text is its type's name, and a copy leaves it out.
     Unreadable = 512,
+
+    // A number the core typed as one, so the grid right-aligns it as DataGrip does.
+    Numeric = 1024,
 }
 
 public readonly ref struct CellText(ReadOnlySpan<char> text, CellState state)
@@ -115,12 +118,15 @@ public sealed class CellBlock
     // Grows the buffer once for a window's text, where adding cell by cell would grow it several times.
     public void EnsureCapacity(int characters) => Reserve(characters - _length, exact: true);
 
-    public void Add(ReadOnlySpan<byte> utf8, bool truncated, bool lossy = false)
+    public void Add(ReadOnlySpan<byte> utf8, bool truncated, bool lossy = false) =>
+        Add(utf8, truncated, lossy, CellState.None);
+
+    public void Add(ReadOnlySpan<byte> utf8, bool truncated, bool lossy, CellState marks)
     {
         Reserve(Encoding.UTF8.GetMaxCharCount(utf8.Length) + 1);
         var start = _length;
         _length += Encoding.UTF8.GetChars(utf8, _chars.AsSpan(_length));
-        Finish(start, truncated, lossy, CellState.None);
+        Finish(start, truncated, lossy, marks);
     }
 
     // A cell another block already read, copied as it is, with the marks added.

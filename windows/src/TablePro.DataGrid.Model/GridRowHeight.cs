@@ -11,12 +11,12 @@ public enum GridRowHeight
 
 public static class GridRowHeights
 {
-    // Normal is the 32 px row a 14 px font has had since the grid's gate; each step is the 4 px a macOS step is.
+    // Normal is DataGrip's 24 px row at the 14 px base font; each step is 4 px.
     public static double AtBaseFont(GridRowHeight height) => height switch
     {
-        GridRowHeight.Compact => 28,
-        GridRowHeight.Comfortable => 36,
-        GridRowHeight.Spacious => 40,
-        _ => 32,
+        GridRowHeight.Compact => 20,
+        GridRowHeight.Comfortable => 28,
+        GridRowHeight.Spacious => 32,
+        _ => 24,
     };
 }

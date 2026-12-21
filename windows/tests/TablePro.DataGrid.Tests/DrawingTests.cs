@@ -19,7 +19,7 @@ public sealed class DrawingTests
         grid.ApplyTextScale(1.5);
         grid.UpdateLayout();
         await WinUiHost.NextFrameAsync();
-        Assert.Equal(48, grid.RowHeight);
+        Assert.Equal(36, grid.RowHeight);
         Assert.Equal(21, grid.Painter.FontSize);
         var problems = GridChecks.Check(grid, data);
         Assert.True(problems.None, problems.ToString());
@@ -27,11 +27,11 @@ public sealed class DrawingTests
         Assert.InRange(cells, 1, bound);
         grid.ApplyTextScale(1);
         grid.UpdateLayout();
-        Assert.Equal(32, grid.RowHeight);
+        Assert.Equal(24, grid.RowHeight);
         Assert.Equal(14, grid.Painter.FontSize);
     });
 
-    // The host's size, as Settings sets it, takes the text scale's path: 21 px is 48 px rows, as 150% is.
+    // The host's size, as Settings sets it, takes the text scale's path: 21 px is 36 px rows, as 150% is.
     [Fact]
     public Task ALargerCellFontSizeGrowsTheTextAndTheRows() => WinUiHost.RunAsync(async () =>
     {
@@ -41,8 +41,8 @@ public sealed class DrawingTests
         grid.CellFontSize = 21;
         grid.UpdateLayout();
         await WinUiHost.NextFrameAsync();
-        Assert.Equal(48, grid.RowHeight);
-        Assert.Equal(48, grid.HeaderHeight);
+        Assert.Equal(36, grid.RowHeight);
+        Assert.Equal(42, grid.HeaderHeight);
         Assert.Equal(21, grid.Painter.FontSize);
         var problems = GridChecks.Check(grid, data);
         Assert.True(problems.None, problems.ToString());
@@ -50,7 +50,7 @@ public sealed class DrawingTests
         Assert.Equal(36, grid.CellFontSize);
         grid.CellFontSize = 14;
         grid.UpdateLayout();
-        Assert.Equal(32, grid.RowHeight);
+        Assert.Equal(24, grid.RowHeight);
         Assert.Equal(14, grid.Painter.FontSize);
     });
 
@@ -63,29 +63,29 @@ public sealed class DrawingTests
         grid.ApplyTextScale(1);
         foreach (var (choice, pitch) in new[]
         {
-            (GridRowHeight.Compact, 28.0),
-            (GridRowHeight.Comfortable, 36.0),
-            (GridRowHeight.Spacious, 40.0),
-            (GridRowHeight.Normal, 32.0),
+            (GridRowHeight.Compact, 20.0),
+            (GridRowHeight.Comfortable, 28.0),
+            (GridRowHeight.Spacious, 32.0),
+            (GridRowHeight.Normal, 24.0),
         })
         {
             grid.RowHeightChoice = choice;
             grid.UpdateLayout();
             await WinUiHost.NextFrameAsync();
             Assert.Equal(pitch, grid.RowHeight);
-            Assert.Equal(32, grid.HeaderHeight);
+            Assert.Equal(28, grid.HeaderHeight);
             var problems = GridChecks.Check(grid, data);
             Assert.True(problems.None, $"{choice}: {problems}");
         }
         grid.RowHeightChoice = GridRowHeight.Compact;
         grid.CellFontSize = 21;
         grid.UpdateLayout();
-        Assert.Equal(42, grid.RowHeight);
-        Assert.Equal(48, grid.HeaderHeight);
+        Assert.Equal(30, grid.RowHeight);
+        Assert.Equal(42, grid.HeaderHeight);
         grid.CellFontSize = 14;
         grid.RowHeightChoice = GridRowHeight.Normal;
         grid.UpdateLayout();
-        Assert.Equal(32, grid.RowHeight);
+        Assert.Equal(24, grid.RowHeight);
     });
 
     // The second row and every other after it, in the frozen pane too, as macOS stripes them.

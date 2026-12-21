@@ -22,6 +22,7 @@ public sealed partial class DataGridView
     private string _editText = string.Empty;
     private string _newline = "\r";
     private int _editSession;
+    private char _typedHighSurrogate;
     private bool _committing;
     private bool _isEditable;
     private string _defaultText = HostStrings.Get("GridDefaultText");
@@ -92,7 +93,35 @@ public sealed partial class DataGridView
     // The TextBox whatever the column holds, as Tab moving on opens it.
     public void BeginTextEdit() => BeginEdit(inPlace: true);
 
-    private void BeginEdit(bool inPlace)
+    // Typing over a cell replaces its value with the typed text, as DataGrip and Excel do.
+    private void OnCharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs e)
+    {
+        if (IsEditing || !IsEditable || _data is null || RowCount == 0 || ColumnCount == 0
+            || !ReferenceEquals(e.OriginalSource, this))
+        {
+            return;
+        }
+        var character = e.Character;
+        if (char.IsHighSurrogate(character))
+        {
+            _typedHighSurrogate = character;
+            e.Handled = true;
+            return;
+        }
+        if (char.IsControl(character))
+        {
+            _typedHighSurrogate = '\0';
+            return;
+        }
+        var text = char.IsLowSurrogate(character) && _typedHighSurrogate != '\0'
+            ? new string([_typedHighSurrogate, character])
+            : character.ToString();
+        _typedHighSurrogate = '\0';
+        BeginEdit(inPlace: true, seed: text);
+        e.Handled = IsEditing;
+    }
+
+    private void BeginEdit(bool inPlace, string? seed = null)
     {
         if (!IsEditable || (IsEditing && !Commit(EditorFocused)))
         {
@@ -111,7 +140,8 @@ public sealed partial class DataGridView
             return;
         }
         ScrollIntoView(row, column);
-        OpenEditor(row, column, args.Text);
+        // A typed seed replaces the value; the text it opened with is still what a cancel or a no-change commit reads.
+        OpenEditor(row, column, seed ?? args.Text, seed is null ? null : args.Text);
     }
 
     // True when no editor is open or the host took the text; false keeps the editor open with the host's Error.
@@ -209,11 +239,22 @@ public sealed partial class DataGridView
                 Commit(refocus: true);
                 return true;
             case VirtualKey.Tab:
-                // As NSTableView moves a field editor on: the next cell in the row is edited.
+                // The next cell is edited, wrapping to the next row's first cell as DataGrip does.
                 var next = edit.Column + (shift ? -1 : 1);
-                if (Commit(refocus: true) && Contains(edit.Row, next))
+                var nextRow = edit.Row;
+                if (next < 0)
                 {
-                    SelectCell(edit.Row, next, extend: false);
+                    next = ColumnCount - 1;
+                    nextRow--;
+                }
+                else if (next >= ColumnCount)
+                {
+                    next = 0;
+                    nextRow++;
+                }
+                if (Commit(refocus: true) && Contains(nextRow, next))
+                {
+                    SelectCell(nextRow, next, extend: false);
                     BeginEditAfterKey(inPlace: true);
                 }
                 return true;
@@ -343,7 +384,7 @@ public sealed partial class DataGridView
         }
     }
 
-    private void OpenEditor(int row, int column, string text)
+    private void OpenEditor(int row, int column, string text, string? openedWith = null)
     {
         ClearCellTip();
         // A TextBox animates its Height from the last size it showed and then sets it to NaN, so no edit reuses one.
@@ -362,12 +403,12 @@ public sealed partial class DataGridView
             : "\r";
         editor.Text = text;
         // What the TextBox holds, so a value with mixed line breaks opened and left is no change.
-        _editText = EditorText(editor);
+        _editText = openedWith ?? EditorText(editor);
         AutomationProperties.SetName(editor, _names[column]);
         PlaceEditor();
         // Focus needs the box in the tree, not loaded, so keys typed right after F2 or Tab reach it, not the grid.
         editor.ApplyTemplate();
-        FocusEditor(editor);
+        FocusEditor(editor, selectAll: openedWith is null);
     }
 
     // A grid out of the tree could not focus the box; selecting again here would select over typed text.
@@ -380,10 +421,19 @@ public sealed partial class DataGridView
         }
     }
 
-    private static void FocusEditor(TextBox editor)
+    private static void FocusEditor(TextBox editor, bool selectAll = true)
     {
         editor.Focus(FocusState.Programmatic);
-        editor.SelectAll();
+        if (selectAll)
+        {
+            editor.SelectAll();
+        }
+        else
+        {
+            // A typed seed keeps its caret after the character that opened the editor.
+            editor.SelectionStart = editor.Text.Length;
+            editor.SelectionLength = 0;
+        }
     }
 
     // In the window the rows sit in, so it scrolls with them; called wherever the focus box moves.
@@ -397,10 +447,10 @@ public sealed partial class DataGridView
         Canvas.SetTop(_editor, RowTop(edit.Row) - _originY);
         _editor.Width = _columns.Width(edit.Column);
         _editor.TextWrapping = _heights is null ? TextWrapping.NoWrap : TextWrapping.Wrap;
-        // A TextBox is as tall as a Normal row; a shorter or taller one moves its text by half the difference.
+        // A TextBox keeps its theme height; a shorter or taller row moves its text by half the difference.
         var theme = Application.Current.Resources.TryGetValue("TextControlThemePadding", out var padding)
             && padding is Thickness thickness ? thickness : new Thickness(10, 5, 6, 6);
-        var shift = (_rowHeight - _headerHeight) / 2;
+        var shift = (_rowHeight - _textBoxHeight) / 2;
         _editor.Padding = new Thickness(
             theme.Left, Math.Max(0, theme.Top + shift), theme.Right, Math.Max(0, theme.Bottom + shift));
         if (_heights is not null)

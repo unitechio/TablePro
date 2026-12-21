@@ -36,8 +36,8 @@ internal enum CellInk : byte
 internal sealed unsafe class CellPainter : IDisposable
 {
     public const float Padding = 12;
-    public const float RowNumberPadding = 8;
-    public const string NullWord = "NULL";
+    public const float RowNumberPadding = 6;
+    public const string NullWord = "[NULL]";
 
     private static readonly string[] Families = ["Segoe UI Variable Text", "Segoe UI"];
 
@@ -53,6 +53,7 @@ internal sealed unsafe class CellPainter : IDisposable
     private DWRITE_LINE_METRICS[] _lines = new DWRITE_LINE_METRICS[16];
     private char[] _capped = new char[256];
     private IDWriteInlineObject* _ellipsis;
+    private IDWriteInlineObject* _numberEllipsis;
     private IDWriteInlineObject* _nullEllipsis;
     private IDWriteInlineObject* _defaultEllipsis;
     private ID2D1SolidColorBrush* _textBrush;
@@ -161,6 +162,7 @@ internal sealed unsafe class CellPainter : IDisposable
         _number = CreateFormat(DWRITE_FONT_STYLE_NORMAL, DWRITE_TEXT_ALIGNMENT_TRAILING);
         _default = CreateFormat(DWRITE_FONT_STYLE_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_FONT_WEIGHT_SEMI_BOLD);
         _ellipsis = Trim(_text);
+        _numberEllipsis = Trim(_number);
         _nullEllipsis = Trim(_null);
         _defaultEllipsis = Trim(_default);
         _brushGeneration = -1;
@@ -299,7 +301,7 @@ internal sealed unsafe class CellPainter : IDisposable
             {
                 return null;
             }
-            layout = Create(text, _text, width, height);
+            layout = Create(text, (state & CellState.Numeric) != 0 ? _number : _text, width, height);
             length = text.Length;
             if ((state & CellState.RightToLeft) != 0)
             {
@@ -398,6 +400,10 @@ internal sealed unsafe class CellPainter : IDisposable
         EnsureWrapped();
         var height = maxLines * _wrapLineHeight;
         var layout = WrappedLayout(text, state, width, height);
+        if ((state & CellState.Numeric) != 0)
+        {
+            layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+        }
         var length = text.Length;
         var cut = (state & CellState.Truncated) != 0;
         DWRITE_TEXT_METRICS metrics;
@@ -804,6 +810,7 @@ internal sealed unsafe class CellPainter : IDisposable
     private void ReleaseFormats()
     {
         NativeCom.Release(ref _ellipsis);
+        NativeCom.Release(ref _numberEllipsis);
         NativeCom.Release(ref _nullEllipsis);
         NativeCom.Release(ref _defaultEllipsis);
         NativeCom.Release(ref _wrapped);

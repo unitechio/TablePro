@@ -73,13 +73,17 @@ public sealed class ResultSetData : IGridData
                         {
                             text = text[..^1];
                         }
-                        block.Add(text, truncated, lossy);
+                        block.Add(text, truncated, lossy,
+                            IsNumeric(window.GetKind(row, column)) ? CellState.Numeric : CellState.None);
                     }
                 }
             }
         }
 
         public string? ReadWhole(int row, int column) => set.GetCellText(row, column);
+
+        private static bool IsNumeric(ValueKind kind) => kind is ValueKind.Integer or ValueKind.UnsignedInteger
+            or ValueKind.WideInteger or ValueKind.Float or ValueKind.Decimal;
 
         // Kinds the core formats itself hold no control characters; the others are the value's own text.
         private static bool IsText(ValueKind kind) => kind is not (ValueKind.Bool or ValueKind.Integer

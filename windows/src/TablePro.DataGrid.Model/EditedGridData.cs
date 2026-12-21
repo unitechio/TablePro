@@ -207,7 +207,8 @@ public sealed class EditedGridData : IGridData
                         }
                         else if (edits.TryGetCell(row, dataColumn, out var pending))
                         {
-                            Add(block, pending, CellState.Modified);
+                            Add(block, pending,
+                                CellState.Modified | (scratch.Get(row, dataColumn).State & CellState.Numeric));
                         }
                         else
                         {
