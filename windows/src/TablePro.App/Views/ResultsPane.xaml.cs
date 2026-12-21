@@ -343,13 +343,13 @@ public sealed partial class ResultsPane : UserControl, IResultsView
 
         buttons.Add(ErrorAction("CopyErrorButton", "CopyErrorButton", () => CopyText(message)));
         buttons.Add(ErrorAction(
-            "SearchErrorButton",
+            "SearchErrorLabel",
             "SearchErrorButton",
             async () => await Windows.System.Launcher.LaunchUriAsync(ErrorHelp.SearchUri(message))));
         if (ErrorHelp.TroubleshootingUri(message) is { } page)
         {
             buttons.Add(ErrorAction(
-                "TroubleshootingButton",
+                "TroubleshootingLabel",
                 "TroubleshootingButton",
                 async () => await Windows.System.Launcher.LaunchUriAsync(page)));
         }

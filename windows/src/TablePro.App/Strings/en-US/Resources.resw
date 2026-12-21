@@ -12769,10 +12769,10 @@ New fingerprint: {2}</value>
   <data name="QueryDatabaseRefresh" xml:space="preserve">
     <value>Refresh databases</value>
   </data>
-  <data name="SearchErrorButton" xml:space="preserve">
+  <data name="SearchErrorLabel" xml:space="preserve">
     <value>Search error</value>
   </data>
-  <data name="TroubleshootingButton" xml:space="preserve">
+  <data name="TroubleshootingLabel" xml:space="preserve">
     <value>Troubleshooting</value>
   </data>
   <data name="CopyErrorButton" xml:space="preserve">
@@ -12784,7 +12784,7 @@ New fingerprint: {2}</value>
   <data name="MenuNewSubmenu" xml:space="preserve">
     <value>New</value>
   </data>
-  <data name="MenuNewDataSource" xml:space="preserve">
+  <data name="MenuNewDataSourceLabel" xml:space="preserve">
     <value>Data source</value>
   </data>
   <data name="MenuNewFolderItem" xml:space="preserve">

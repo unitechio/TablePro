@@ -806,7 +806,7 @@ public sealed partial class HomeView : UserControl
     // Every engine the core drives, each opening the form on that engine.
     private MenuFlyoutSubItem DataSourceSubmenu()
     {
-        var menu = Submenu("MenuNewDataSource", Symbol.Add);
+        var menu = Submenu("MenuNewDataSourceLabel", Symbol.Add);
         foreach (var engine in _workbench.Engines)
         {
             var item = new MenuFlyoutItem { Text = engine.DisplayName };
