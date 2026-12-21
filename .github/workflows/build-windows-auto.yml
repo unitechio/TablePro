@@ -1,0 +1,158 @@
+# Auto-build TablePro Windows x64 on every push to a feat/** branch.
+# Lives in unitechio/TablePro at .github/workflows/build-windows-auto.yml.
+# Push a feat/** branch and the runnable folder appears as the
+# TablePro-win-x64-Release artifact on the run. Manual dispatch also works.
+name: Build TablePro Windows x64 (auto)
+
+on:
+  push:
+    branches:
+      - "feat/**"
+  workflow_dispatch:
+    inputs:
+      package_msix:
+        description: Also build an unsigned MSIX package
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  AWS_LC_SYS_PREBUILT_NASM: "1"
+
+jobs:
+  build:
+    name: Release x64 (Native AOT)
+    runs-on: windows-2025
+    # Cold build: DuckDB's C++ with MSVC plus fat LTO is slow.
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Show checked-out commit
+        run: git log -1 --format='%H %ci %s'
+
+      # Cache the expensive parts (Rust crates + target, NuGet, Go modules)
+      # so repeat builds skip most of the cold compile. First run with this
+      # step is still cold; it saves the cache for the next ones.
+      - name: Cache Rust, NuGet and Go build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+            ~/.nuget/packages
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-tablepro-${{ hashFiles('core/Cargo.lock', 'windows/**/*.csproj', 'apple/Native/OracleBridge/go.sum', 'apple/Native/HanaBridge/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-tablepro-
+
+      # rust-toolchain.toml at the repository root pins channel 1.98; keep this
+      # in step with it (upstream workflows hardcode the same value).
+      - name: Install Rust 1.98 (x86_64-pc-windows-msvc)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98"
+          targets: x86_64-pc-windows-msvc
+
+      # windows/global.json takes the newest 10.0 SDK (10.0.100, latestFeature).
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Go builds tablepro-hana-helper.exe and tablepro-oracle-helper.exe during
+      # publish; it is preinstalled
+      # on the runner image, this step only proves it and prints the version.
+      - name: Check Go (HANA + Oracle helpers)
+        run: go version
+
+      # Pinned libghostty-vt sources + Zig, SHA256-checked against the lock.
+      - name: Fetch libghostty-vt sources and Zig
+        run: |
+          scripts/ghostty-vt/fetch.ps1 | Add-Content -Encoding utf8 $env:GITHUB_ENV
+          if ($LASTEXITCODE) { throw "fetch.ps1 failed with $LASTEXITCODE" }
+
+      # No -p:CargoProfile: a Release configuration builds the Rust core with
+      # Cargo's release profile. PublishAot/SelfContained come from the csproj.
+      - name: Publish TablePro.App (Release, win-x64, Native AOT)
+        working-directory: windows
+        run: >-
+          dotnet publish src/TablePro.App -c Release -r win-x64 -p:Platform=x64
+          -o "$env:RUNNER_TEMP/app"
+
+      - name: Verify the publish folder
+        run: |
+          $app = Join-Path $env:RUNNER_TEMP app
+          $needed = 'TablePro.exe', 'tablepro_ffi.dll', 'tablepro-cli.exe',
+            'tablepro-hana-helper.exe', 'conpty.dll', 'x64\OpenConsole.exe',
+            'Microsoft.WindowsAppRuntime.dll'
+          $missing = @($needed | Where-Object { -not (Test-Path (Join-Path $app $_)) })
+          if ($missing) { throw "Publish folder lacks: $($missing -join ', ')" }
+          if (Test-Path (Join-Path $app TablePro.dll)) {
+            throw 'TablePro.dll is present: Native AOT did not run'
+          }
+          $exe = Join-Path $app TablePro.exe
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()
+          $size = (Get-ChildItem -Recurse -File $app | Measure-Object -Sum Length).Sum
+          "TablePro.exe SHA256: $hash" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          "Publish folder: $('{0:N1}' -f ($size / 1MB)) MB" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          "$hash  TablePro.exe" | Set-Content (Join-Path $app SHA256SUMS.txt) -Encoding ascii
+
+      - name: Startup smoke test
+        run: |
+          $env:TABLEPRO_DATA_DIR = Join-Path $env:RUNNER_TEMP tablepro-data
+          $process = Start-Process -PassThru (Join-Path $env:RUNNER_TEMP app/TablePro.exe)
+          $deadline = (Get-Date).AddMinutes(2)
+          while (-not $process.HasExited -and $process.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 1
+            $process.Refresh()
+          }
+          if ($process.HasExited) { throw "The app quit with $($process.ExitCode) before showing a window" }
+          if ($process.MainWindowHandle -eq 0) { throw 'The app showed no window in 2 minutes' }
+          'Startup smoke test: main window appeared' | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          $process.CloseMainWindow() | Out-Null
+          if (-not $process.WaitForExit(10000)) { Stop-Process -Id $process.Id -Force }
+
+      - name: Upload the runnable folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: TablePro-win-x64-Release
+          path: ${{ runner.temp }}/app
+          if-no-files-found: error
+          retention-days: 14
+
+      # Unsigned: cannot be installed until signed with a CN=TablePro
+      # Development certificate the target machine trusts.
+      - name: Publish unsigned MSIX
+        if: inputs.package_msix
+        working-directory: windows
+        run: >-
+          dotnet publish src/TablePro.App -c Release -r win-x64 -p:Platform=x64
+          -p:WindowsPackageType=MSIX -p:GenerateAppxPackageOnBuild=true
+          -p:AppxPackageSigningEnabled=false
+          "-p:AppxPackageDir=$env:RUNNER_TEMP/packages/"
+
+      - name: Upload the unsigned MSIX
+        if: inputs.package_msix
+        uses: actions/upload-artifact@v4
+        with:
+          name: TablePro-win-x64-MSIX-unsigned
+          path: ${{ runner.temp }}/packages/**/*.msix
+          if-no-files-found: error
+          retention-days: 14
