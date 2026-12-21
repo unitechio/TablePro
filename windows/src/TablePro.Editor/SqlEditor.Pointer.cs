@@ -178,11 +178,11 @@ public sealed partial class SqlEditor
         var horizontal = point.Properties.IsHorizontalMouseWheel || (e.KeyModifiers & VirtualKeyModifiers.Shift) != 0;
         if (horizontal)
         {
-            ScrollBy(delta * (_layouts?.CharWidth ?? 8) * 8 * (point.Properties.IsHorizontalMouseWheel ? 1 : -1), 0);
+            SmoothScrollBy(delta * (_layouts?.CharWidth ?? 8) * 8 * (point.Properties.IsHorizontalMouseWheel ? 1 : -1), 0);
         }
         else
         {
-            ScrollBy(0, -delta * WheelLines() * LineHeight);
+            SmoothScrollBy(0, -delta * WheelLines() * LineHeight);
         }
         e.Handled = true;
     }

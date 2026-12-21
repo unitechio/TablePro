@@ -102,6 +102,58 @@ internal static class DesignTokens
 
     public static readonly Color SyntaxIdentifier = ThemeColors.FromArgb(0xFFBCBEC4u);
 
+    public static readonly Color Transparent = ThemeColors.FromArgb(0x00000000u);
+
+    // The overlay scrollbar's thumb, resting and under the pointer; the track stays transparent.
+    public static readonly Color ScrollThumb = ThemeColors.FromArgb(0xFF4E5157u);
+
+    public static readonly Color ScrollThumbHover = ThemeColors.FromArgb(0xFF5F6268u);
+
+    public static readonly Color ScrollThumbLight = ThemeColors.FromArgb(0xFFB8BABEu);
+
+    public static readonly Color ScrollThumbHoverLight = ThemeColors.FromArgb(0xFF9A9DA3u);
+
+    // Find washes: every match in yellow, the current one in orange, as a browser marks them.
+    public static readonly Color FindMatchDark = ThemeColors.FromArgb(0x66C8A800u);
+
+    public static readonly Color FindMatchLight = ThemeColors.FromArgb(0x99FFEB3Bu);
+
+    public static readonly Color FindCurrentDark = ThemeColors.FromArgb(0xB3D86A00u);
+
+    public static readonly Color FindCurrentLight = ThemeColors.FromArgb(0xCCFF9632u);
+
+    public static readonly Color EditorFindMatchDark = ThemeColors.FromArgb(0x80A27A00u);
+
+    public static readonly Color EditorFindMatchLight = ThemeColors.FromArgb(0x80FFD54Fu);
+
+    // One wash per highlight colour, in HighlightColor's order: red, orange, yellow, green, blue, purple, gray.
+    public static readonly Color[] HighlightWashesDark =
+    [
+        ThemeColors.FromArgb(0x4DE74856u), ThemeColors.FromArgb(0x4DF7630Cu), ThemeColors.FromArgb(0x40FCE100u),
+        ThemeColors.FromArgb(0x4016C60Cu), ThemeColors.FromArgb(0x4D3A96DDu), ThemeColors.FromArgb(0x4DB4A0FFu),
+        ThemeColors.FromArgb(0x40A0A0A0u),
+    ];
+
+    public static readonly Color[] HighlightWashesLight =
+    [
+        ThemeColors.FromArgb(0x38D13438u), ThemeColors.FromArgb(0x38F7630Cu), ThemeColors.FromArgb(0x59FFB900u),
+        ThemeColors.FromArgb(0x33107C10u), ThemeColors.FromArgb(0x330078D4u), ThemeColors.FromArgb(0x388764B8u),
+        ThemeColors.FromArgb(0x387A7574u),
+    ];
+
+    // Syntax colours when no scheme is picked, indexed by SyntaxKind; a scheme's own table wins over these.
+    public static readonly Color?[] SyntaxFallbackDark =
+    [
+        null, ThemeColors.FromArgb(0xFF569CD6u), ThemeColors.FromArgb(0xFFCE9178u), ThemeColors.FromArgb(0xFF9CDCFEu),
+        ThemeColors.FromArgb(0xFFB5CEA8u), ThemeColors.FromArgb(0xFF6A9955u), null, null,
+    ];
+
+    public static readonly Color?[] SyntaxFallbackLight =
+    [
+        null, ThemeColors.FromArgb(0xFF0000FFu), ThemeColors.FromArgb(0xFFA31515u), ThemeColors.FromArgb(0xFF001080u),
+        ThemeColors.FromArgb(0xFF098658u), ThemeColors.FromArgb(0xFF008000u), null, null,
+    ];
+
     public const double SpacingSmall = 4;
 
     public const double SpacingMedium = 8;
@@ -130,5 +182,83 @@ internal static class DesignTokens
 
     public const double MenuItemMinHeight = 28;
 
+    // The grid's density at the base font size: rows, the frozen header and the row-number gutter.
+    public const double GridRowHeight = 24;
+
+    public const double GridHeaderHeight = 28;
+
+    public const double GridGutterWidth = 40;
+
+    // DataGrip's overlay scrollbar: thin at rest, wider under the pointer, gone a second after use.
+    public const double ScrollBarWidth = 8;
+
+    public const double ScrollBarHoverWidth = 12;
+
+    public const double ScrollBarAutoHideSeconds = 1;
+
+    // The editor gutter's execution column, wide enough for a check and a short elapsed time.
+    public const double EditorExecutionColumnWidth = 72;
+
     public static Color WithAlpha(Color color, byte alpha) => Color.FromArgb(alpha, color.R, color.G, color.B);
+}
+
+// The values WinUI's own theme resources hold, for when a key is missing; light and high contrast read the
+// resources first, so these only keep a control readable in a host without them. One home, beside the tokens.
+internal static class SystemFallbacks
+{
+    public static readonly Color Black = ThemeColors.FromArgb(0xFF000000u);
+
+    public static readonly Color White = ThemeColors.FromArgb(0xFFFFFFFFu);
+
+    public static readonly Color Highlight = ThemeColors.FromArgb(0xFF1AEBFFu);
+
+    public static readonly Color Hotlight = ThemeColors.FromArgb(0xFFFFFF00u);
+
+    public static readonly Color Accent = ThemeColors.FromArgb(0xFF0078D4u);
+
+    public static readonly Color AccentTextDark = ThemeColors.FromArgb(0xFF99EBFFu);
+
+    public static readonly Color AccentTextLight = ThemeColors.FromArgb(0xFF003E92u);
+
+    public static readonly Color TextLight = ThemeColors.FromArgb(0xE4000000u);
+
+    public static readonly Color TextSecondaryLight = ThemeColors.FromArgb(0x9E000000u);
+
+    public static readonly Color TextTertiaryLight = ThemeColors.FromArgb(0x72000000u);
+
+    public static readonly Color TextTertiaryDark = ThemeColors.FromArgb(0x8BFFFFFFu);
+
+    public static readonly Color DividerLight = ThemeColors.FromArgb(0x0F000000u);
+
+    public static readonly Color SubtleFillLight = ThemeColors.FromArgb(0x09000000u);
+
+    public static readonly Color SubtleFillDark = ThemeColors.FromArgb(0x0FFFFFFFu);
+
+    public static readonly Color StatementBandLight = ThemeColors.FromArgb(0x0D000000u);
+
+    public static readonly Color StatementBandDark = ThemeColors.FromArgb(0x0DFFFFFFu);
+
+    public static readonly Color FoldChipLight = ThemeColors.FromArgb(0x06000000u);
+
+    public static readonly Color FoldChipDark = ThemeColors.FromArgb(0x0AFFFFFFu);
+
+    public static readonly Color BackgroundSecondaryDark = ThemeColors.FromArgb(0xFF1C1C1Cu);
+
+    public static readonly Color BackgroundSecondaryLight = ThemeColors.FromArgb(0xFFF3F3F3u);
+
+    public static readonly Color BackgroundTertiaryLight = ThemeColors.FromArgb(0xFFF9F9F9u);
+
+    public static readonly Color FocusLight = ThemeColors.FromArgb(0xFF005FB8u);
+
+    public static readonly Color CriticalLight = ThemeColors.FromArgb(0xFFC42B1Cu);
+
+    public static readonly Color SuccessLight = ThemeColors.FromArgb(0xFF107C10u);
+
+    public static readonly Color CautionLight = ThemeColors.FromArgb(0xFF9D5D00u);
+
+    public static readonly Color CautionFillLight = ThemeColors.FromArgb(0xFFFFF4CEu);
+
+    public static readonly Color SuccessFillLight = ThemeColors.FromArgb(0xFFDFF6DDu);
+
+    public static readonly Color CriticalFillLight = ThemeColors.FromArgb(0xFFFDE7E9u);
 }

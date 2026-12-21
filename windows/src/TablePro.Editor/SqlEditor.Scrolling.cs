@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using TablePro.Editor.Model;
+using TablePro.Graphics;
 using Windows.Foundation;
 
 namespace TablePro.Editor;
@@ -13,6 +14,10 @@ public sealed partial class SqlEditor
     private double _scrollY;
     private float _widest;
     private bool _syncingBars;
+    private double _scrollTargetX;
+    private double _scrollTargetY;
+    private bool _animatingScroll;
+    private DispatcherTimer? _scrollTimer;
 
     public double VerticalOffset => _scrollY;
 
@@ -25,7 +30,8 @@ public sealed partial class SqlEditor
     private int Digits => Math.Max(3, Document.LineCount.ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
 
     // Where the line numbers end; at least three digits, as the macOS editor keeps.
-    private float NumbersRight => _layouts is null ? 0 : GutterPadding + Digits * _layouts.CharWidth;
+    private float NumbersRight =>
+        _layouts is null ? 0 : ExecutionColumnWidth + GutterPadding + Digits * _layouts.CharWidth;
 
     // The chevron column after the numbers, only while folding is on.
     private float FoldColumnWidth => _layouts is null || !_foldingEnabled ? 0 : MathF.Round(_layouts.LineHeight * 0.9f);
@@ -57,6 +63,65 @@ public sealed partial class SqlEditor
     }
 
     public void ScrollBy(double dx, double dy) => SetScroll(_scrollX + dx, _scrollY + dy);
+
+    // The wheel glides: notches accumulate onto a target and each tick closes part of the gap, so a burst
+    // reads as one motion. Any direct scroll (caret, keys, a bar drag) cancels the glide where it stands.
+    private void SmoothScrollBy(double dx, double dy)
+    {
+        if (_layouts is null)
+        {
+            return;
+        }
+        if (!_animatingScroll)
+        {
+            _scrollTargetX = _scrollX;
+            _scrollTargetY = _scrollY;
+        }
+        var (maxX, maxY) = ScrollLimits();
+        _scrollTargetX = Math.Clamp(_scrollTargetX + dx, 0, maxX);
+        _scrollTargetY = Math.Clamp(_scrollTargetY + dy, 0, maxY);
+        _animatingScroll = true;
+        _scrollTimer ??= CreateScrollTimer();
+        _scrollTimer.Start();
+    }
+
+    private DispatcherTimer CreateScrollTimer()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        timer.Tick += (_, _) =>
+        {
+            var dx = _scrollTargetX - _scrollX;
+            var dy = _scrollTargetY - _scrollY;
+            if (Math.Abs(dx) < 0.5 && Math.Abs(dy) < 0.5)
+            {
+                _animatingScroll = false;
+                timer.Stop();
+                SetScroll(_scrollTargetX, _scrollTargetY);
+                return;
+            }
+            var beforeX = _scrollX;
+            var beforeY = _scrollY;
+            SetScroll(_scrollX + dx * 0.35, _scrollY + dy * 0.35);
+            if (_scrollX == beforeX && _scrollY == beforeY)
+            {
+                // The limits moved under the target; settle where the scroll actually stands.
+                _animatingScroll = false;
+                timer.Stop();
+            }
+        };
+        return timer;
+    }
+
+    private (double MaxX, double MaxY) ScrollLimits()
+    {
+        if (_layouts is null)
+        {
+            return (0, 0);
+        }
+        var maxY = Math.Max(0, (_model.Rows.RowCount - 1) * _layouts.LineHeight);
+        var maxX = _wordWrap ? 0 : Math.Max(0, _widest + _layouts.CharWidth * 4 - (ViewWidth - TextLeft));
+        return (maxX, maxY);
+    }
 
     public void EnsureCaretVisible()
     {
@@ -144,13 +209,29 @@ public sealed partial class SqlEditor
         {
             return;
         }
-        var maxY = Math.Max(0, (_model.Rows.RowCount - 1) * _layouts.LineHeight);
-        var maxX = _wordWrap ? 0 : Math.Max(0, _widest + _layouts.CharWidth * 4 - (ViewWidth - TextLeft));
+        if (!_animatingScroll)
+        {
+            _scrollTimer?.Stop();
+        }
+        var (maxX, maxY) = ScrollLimits();
         x = Math.Clamp(x, 0, maxX);
         y = Math.Clamp(y, 0, maxY);
+        if (!_animatingScroll)
+        {
+            _scrollTargetX = x;
+            _scrollTargetY = y;
+        }
         if (x == _scrollX && y == _scrollY)
         {
             return;
+        }
+        if (y != _scrollY)
+        {
+            _verticalBar.Show();
+        }
+        if (x != _scrollX)
+        {
+            _horizontalBar.Show();
         }
         _scrollX = x;
         _scrollY = y;
@@ -174,22 +255,14 @@ public sealed partial class SqlEditor
             {
                 _scrollY = maxY;
             }
-            _verticalBar.Minimum = 0;
-            _verticalBar.Maximum = maxY;
-            _verticalBar.ViewportSize = Math.Max(1, ViewHeight);
-            _verticalBar.SmallChange = lineHeight;
             _verticalBar.LargeChange = Math.Max(lineHeight, ViewHeight - lineHeight);
-            _verticalBar.Value = _scrollY;
+            _verticalBar.SetRange(maxY, Math.Max(1, ViewHeight), _scrollY);
             var textWidth = Math.Max(1, ViewWidth - TextLeft);
-            _horizontalBar.Minimum = 0;
-            _horizontalBar.Maximum = _wordWrap ? 0 : Math.Max(0, _widest + _layouts.CharWidth * 4 - textWidth);
             // Only a line wider than the view earns the bar; an always-on track reads as a second
             // scrollbar stacked over the results grid below.
-            _horizontalBar.Visibility = _horizontalBar.Maximum > 0 ? Visibility.Visible : Visibility.Collapsed;
-            _horizontalBar.ViewportSize = textWidth;
-            _horizontalBar.SmallChange = _layouts.CharWidth * 4;
             _horizontalBar.LargeChange = textWidth;
-            _horizontalBar.Value = _scrollX;
+            _horizontalBar.SetRange(
+                _wordWrap ? 0 : Math.Max(0, _widest + _layouts.CharWidth * 4 - textWidth), textWidth, _scrollX);
         }
         finally
         {

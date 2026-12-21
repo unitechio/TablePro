@@ -26,9 +26,9 @@ namespace TablePro.DataGrid;
 public sealed partial class DataGridView : UserControl, IGridWindow
 {
     private const double OriginStep = 4096;
-    private const double BaseRowHeight = 24;
-    private const double BaseHeaderHeight = 28;
-    private const double BaseGutterWidth = 40;
+    private const double BaseRowHeight = DesignTokens.GridRowHeight;
+    private const double BaseHeaderHeight = DesignTokens.GridHeaderHeight;
+    private const double BaseGutterWidth = DesignTokens.GridGutterWidth;
     private const double BaseTextBoxHeight = 32;
     private const int ContentSampleRows = 30;
     private const int ContentSampleRowsWide = 10;
@@ -44,6 +44,9 @@ public sealed partial class DataGridView : UserControl, IGridWindow
     private static SurfaceDevice? s_device;
 
     private readonly ScrollViewer _scroller;
+    private readonly OverlayScrollBar _verticalBar = new(Orientation.Vertical);
+    private readonly OverlayScrollBar _horizontalBar = new(Orientation.Horizontal);
+    private double? _wheelTargetX;
     private readonly PaneContent _content;
     private readonly RowWindow _window;
     private readonly ItemsRepeater _rows;
@@ -177,9 +180,10 @@ public sealed partial class DataGridView : UserControl, IGridWindow
             LeftHeader = _frozenContent,
             TopLeftHeader = _corner,
             HorizontalScrollMode = ScrollMode.Enabled,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            // The overlay bars below draw instead: WinUI's own cannot be DataGrip's thin auto-hide thumb.
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
             VerticalScrollMode = ScrollMode.Enabled,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
             ZoomMode = ZoomMode.Disabled,
             IsTabStop = false,
             Background = Brushes.Background,
@@ -195,7 +199,23 @@ public sealed partial class DataGridView : UserControl, IGridWindow
         _scroller.SizeChanged += (_, _) => MeasureInsets();
         _header.SizeChanged += (_, _) => MeasureInsets();
         _frozenContent.SizeChanged += (_, _) => MeasureInsets();
-        Content = _scroller;
+        _verticalBar.Margin = new Thickness(0, 0, 0, DesignTokens.ScrollBarHoverWidth);
+        _horizontalBar.Margin = new Thickness(0, 0, DesignTokens.ScrollBarHoverWidth, 0);
+        _verticalBar.Scrolled += (_, value) =>
+        {
+            _wheelTargetX = null;
+            ScrollTo(_viewX, value);
+        };
+        _horizontalBar.Scrolled += (_, value) =>
+        {
+            _wheelTargetX = null;
+            ScrollTo(value, _viewY);
+        };
+        var root = new Grid();
+        root.Children.Add(_scroller);
+        root.Children.Add(_verticalBar);
+        root.Children.Add(_horizontalBar);
+        Content = root;
         InitializeCellTips();
         InitializeColumnMoves();
 
@@ -222,9 +242,13 @@ public sealed partial class DataGridView : UserControl, IGridWindow
 
         var delta = point.Properties.MouseWheelDelta / 120.0;
         var step = delta * 120 * (point.Properties.IsHorizontalMouseWheel ? 1 : -1);
+        // Accumulate onto the last target, not the lagging offset, and let the ScrollViewer animate to it:
+        // a burst of wheel notches glides instead of jumping a notch at a time.
         var target = Math.Clamp(
-            _scroller.HorizontalOffset + step, 0, Math.Max(0, _scroller.ScrollableWidth));
-        _scroller.ChangeView(target, null, null, disableAnimation: true);
+            (_wheelTargetX ?? _scroller.HorizontalOffset) + step, 0, Math.Max(0, _scroller.ScrollableWidth));
+        _wheelTargetX = target;
+        _horizontalBar.Show();
+        _scroller.ChangeView(target, null, null, disableAnimation: false);
         e.Handled = true;
     }
 
@@ -1026,6 +1050,14 @@ public sealed partial class DataGridView : UserControl, IGridWindow
         if (x != _viewX || y != _viewY)
         {
             ClearCellTip();
+            if (y != _viewY)
+            {
+                _verticalBar.Show();
+            }
+            if (x != _viewX)
+            {
+                _horizontalBar.Show();
+            }
         }
         _viewX = x;
         _viewY = y;
@@ -1079,6 +1111,20 @@ public sealed partial class DataGridView : UserControl, IGridWindow
         }
         _rows.InvalidateMeasure();
         _frozenRows.InvalidateMeasure();
+        SyncOverlayBars();
+    }
+
+    // The overlay thumbs follow the same offset the rows do, whichever way it moved.
+    private void SyncOverlayBars()
+    {
+        _verticalBar.LargeChange = Math.Max(0, _scroller.ViewportHeight - _insetTop);
+        _horizontalBar.LargeChange = Math.Max(0, _scroller.ViewportWidth - _insetLeft);
+        _verticalBar.SetRange(_scroller.ScrollableHeight, _scroller.ViewportHeight, _viewY);
+        _horizontalBar.SetRange(_scroller.ScrollableWidth, _scroller.ViewportWidth, _viewX);
+        if (_wheelTargetX is { } target && Math.Abs(_viewX - target) < 1)
+        {
+            _wheelTargetX = null;
+        }
     }
 
     private void InvalidateRows()
@@ -1144,7 +1190,7 @@ internal sealed class GridBrushes
 {
     public SolidColorBrush Background { get; } = new();
 
-    public SolidColorBrush Clear { get; } = new(Microsoft.UI.Colors.Transparent);
+    public SolidColorBrush Clear { get; } = new(DesignTokens.Transparent);
 
     public SolidColorBrush HeaderBackground { get; } = new();
 

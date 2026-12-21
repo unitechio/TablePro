@@ -34,8 +34,8 @@ public sealed partial class SqlEditor : UserControl, IDisposable
 
     private readonly Grid _root = new();
     private readonly SwapChainPanel _panel = new();
-    private readonly ScrollBar _verticalBar = new() { Orientation = Orientation.Vertical, IndicatorMode = ScrollingIndicatorMode.MouseIndicator };
-    private readonly ScrollBar _horizontalBar = new() { Orientation = Orientation.Horizontal, IndicatorMode = ScrollingIndicatorMode.MouseIndicator };
+    private readonly OverlayScrollBar _verticalBar = new(Orientation.Vertical);
+    private readonly OverlayScrollBar _horizontalBar = new(Orientation.Horizontal);
     private readonly List<SyntaxSpan> _spans = [];
     private readonly UISettings _uiSettings = new();
     private readonly EditorModel _model;
@@ -67,15 +67,12 @@ public sealed partial class SqlEditor : UserControl, IDisposable
         Attach(_model);
         IsTabStop = true;
         UseSystemFocusVisuals = false;
-        Background = new SolidColorBrush(Colors.Transparent);
-        _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Background = new SolidColorBrush(DesignTokens.Transparent);
+        // The bars float over the text, DataGrip-style, so they never narrow the rows they scroll.
         _root.Children.Add(_panel);
-        Grid.SetColumn(_verticalBar, 1);
+        _verticalBar.Margin = new Thickness(0, 0, 0, DesignTokens.ScrollBarHoverWidth);
+        _horizontalBar.Margin = new Thickness(0, 0, DesignTokens.ScrollBarHoverWidth, 0);
         _root.Children.Add(_verticalBar);
-        Grid.SetRow(_horizontalBar, 1);
         _root.Children.Add(_horizontalBar);
         Content = _root;
 
@@ -83,8 +80,8 @@ public sealed partial class SqlEditor : UserControl, IDisposable
         Unloaded += OnUnloaded;
         _panel.SizeChanged += (_, _) => OnViewResized();
         _panel.CompositionScaleChanged += (_, _) => OnViewResized();
-        _verticalBar.ValueChanged += (_, e) => ScrollFromBar(vertical: true, e.NewValue);
-        _horizontalBar.ValueChanged += (_, e) => ScrollFromBar(vertical: false, e.NewValue);
+        _verticalBar.Scrolled += (_, value) => ScrollFromBar(vertical: true, value);
+        _horizontalBar.Scrolled += (_, value) => ScrollFromBar(vertical: false, value);
         ActualThemeChanged += (_, _) => RebuildBrushes();
         GotFocus += (_, _) => OnFocusChanged(true);
         LostFocus += (_, _) => OnFocusChanged(false);

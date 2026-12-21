@@ -35,6 +35,13 @@ internal sealed class Palette
 
     public Color FindMatch { get; private init; }
 
+    // The gutter's execution check and diagnostic badge and squiggle.
+    public Color Success { get; private init; }
+
+    public Color Error { get; private init; }
+
+    public Color Warning { get; private init; }
+
     public bool HighContrast { get; private init; }
 
     public bool Dark { get; private init; }
@@ -48,7 +55,8 @@ internal sealed class Palette
         && other.LineNumber == LineNumber && other.CurrentLine == CurrentLine && other.Selection == Selection
         && other.SelectionText == SelectionText && other.Caret == Caret && other.FindMatch == FindMatch
         && other.CurrentStatement == CurrentStatement && other.BracketFill == BracketFill
-        && other.BracketBorder == BracketBorder && other.FoldChip == FoldChip && other.Syntax.SequenceEqual(Syntax);
+        && other.BracketBorder == BracketBorder && other.FoldChip == FoldChip && other.Success == Success
+        && other.Error == Error && other.Warning == Warning && other.Syntax.SequenceEqual(Syntax);
 
     // The scheme is the one picked for the theme's appearance; null draws the Windows colors.
     public static Palette Resolve(ElementTheme theme, ColorScheme? scheme = null)
@@ -56,8 +64,8 @@ internal sealed class Palette
         var highContrast = new AccessibilitySettings().HighContrast;
         if (highContrast)
         {
-            var window = SystemColor("SystemColorWindowColor", Colors(0xFF000000u));
-            var text = SystemColor("SystemColorWindowTextColor", Colors(0xFFFFFFFFu));
+            var window = SystemColor("SystemColorWindowColor", SystemFallbacks.Black);
+            var text = SystemColor("SystemColorWindowTextColor", SystemFallbacks.White);
             return new Palette
             {
                 HighContrast = true,
@@ -65,14 +73,17 @@ internal sealed class Palette
                 Text = text,
                 LineNumber = SystemColor("SystemColorGrayTextColor", text),
                 CurrentLine = window,
-                Selection = SystemColor("SystemColorHighlightColor", Colors(0xFF1AEBFFu)),
-                SelectionText = SystemColor("SystemColorHighlightTextColor", Colors(0xFF000000u)),
+                Selection = SystemColor("SystemColorHighlightColor", SystemFallbacks.Highlight),
+                SelectionText = SystemColor("SystemColorHighlightTextColor", SystemFallbacks.Black),
                 Caret = text,
-                FindMatch = SystemColor("SystemColorHotlightColor", Colors(0xFFFFFF00u)),
+                FindMatch = SystemColor("SystemColorHotlightColor", SystemFallbacks.Hotlight),
                 CurrentStatement = window,
                 BracketFill = window,
                 BracketBorder = text,
                 FoldChip = window,
+                Success = text,
+                Error = text,
+                Warning = text,
                 Syntax = new Color?[8],
             };
         }
@@ -81,28 +92,29 @@ internal sealed class Palette
             return FromScheme(scheme);
         }
         var dark = theme == ElementTheme.Dark;
-        var accent = ThemeColor("SystemAccentColor", theme, Colors(0xFF0078D4u));
+        var accent = ThemeColor("SystemAccentColor", theme, SystemFallbacks.Accent);
         return new Palette
         {
             Dark = dark,
             // What a focused TextBox sits on: white in light, the darker secondary fill in dark.
             Background = dark
-                ? ThemeColor("SolidBackgroundFillColorSecondary", theme, Colors(0xFF1C1C1Cu))
-                : ThemeColor("SolidBackgroundFillColorQuarternary", theme, Colors(0xFFFFFFFFu)),
-            Text = ThemeColor("TextFillColorPrimary", theme, Colors(dark ? 0xFFFFFFFFu : 0xE4000000u)),
-            LineNumber = ThemeColor("TextFillColorTertiary", theme, Colors(dark ? 0x8BFFFFFFu : 0x72000000u)),
-            CurrentLine = ThemeColor("SubtleFillColorSecondary", theme, Colors(dark ? 0x0FFFFFFFu : 0x09000000u)),
-            Selection = Color.FromArgb(dark ? (byte)0x70 : (byte)0x55, accent.R, accent.G, accent.B),
-            Caret = ThemeColor("TextFillColorPrimary", theme, Colors(dark ? 0xFFFFFFFFu : 0xE4000000u)),
-            FindMatch = Colors(dark ? 0x80A27A00u : 0x80FFD54Fu),
+                ? ThemeColor("SolidBackgroundFillColorSecondary", theme, SystemFallbacks.BackgroundSecondaryDark)
+                : ThemeColor("SolidBackgroundFillColorQuarternary", theme, SystemFallbacks.White),
+            Text = ThemeColor("TextFillColorPrimary", theme, dark ? SystemFallbacks.White : SystemFallbacks.TextLight),
+            LineNumber = ThemeColor("TextFillColorTertiary", theme, dark ? SystemFallbacks.TextTertiaryDark : SystemFallbacks.TextTertiaryLight),
+            CurrentLine = ThemeColor("SubtleFillColorSecondary", theme, dark ? SystemFallbacks.SubtleFillDark : SystemFallbacks.SubtleFillLight),
+            Selection = DesignTokens.WithAlpha(accent, dark ? (byte)0x70 : (byte)0x55),
+            Caret = ThemeColor("TextFillColorPrimary", theme, dark ? SystemFallbacks.White : SystemFallbacks.TextLight),
+            FindMatch = dark ? DesignTokens.EditorFindMatchDark : DesignTokens.EditorFindMatchLight,
             // About the macOS quinary label: a wash that reads as a band and never as a selection.
-            CurrentStatement = Colors(dark ? 0x0DFFFFFFu : 0x0D000000u),
-            BracketFill = Color.FromArgb(0x30, accent.R, accent.G, accent.B),
-            BracketBorder = ThemeColor("TextFillColorTertiary", theme, Colors(dark ? 0x8BFFFFFFu : 0x72000000u)),
-            FoldChip = ThemeColor("SubtleFillColorTertiary", theme, Colors(dark ? 0x0AFFFFFFu : 0x06000000u)),
-            Syntax = dark
-                ? [null, Colors(0xFF569CD6u), Colors(0xFFCE9178u), Colors(0xFF9CDCFEu), Colors(0xFFB5CEA8u), Colors(0xFF6A9955u), null, null]
-                : [null, Colors(0xFF0000FFu), Colors(0xFFA31515u), Colors(0xFF001080u), Colors(0xFF098658u), Colors(0xFF008000u), null, null],
+            CurrentStatement = dark ? SystemFallbacks.StatementBandDark : SystemFallbacks.StatementBandLight,
+            BracketFill = DesignTokens.WithAlpha(accent, 0x30),
+            BracketBorder = ThemeColor("TextFillColorTertiary", theme, dark ? SystemFallbacks.TextTertiaryDark : SystemFallbacks.TextTertiaryLight),
+            FoldChip = ThemeColor("SubtleFillColorTertiary", theme, dark ? SystemFallbacks.FoldChipDark : SystemFallbacks.FoldChipLight),
+            Success = dark ? DesignTokens.Green : ThemeColor("SystemFillColorSuccess", theme, SystemFallbacks.SuccessLight),
+            Error = dark ? DesignTokens.Red : ThemeColor("SystemFillColorCritical", theme, SystemFallbacks.CriticalLight),
+            Warning = dark ? DesignTokens.Pending : ThemeColor("SystemFillColorCaution", theme, SystemFallbacks.CautionLight),
+            Syntax = dark ? DesignTokens.SyntaxFallbackDark : DesignTokens.SyntaxFallbackLight,
         };
     }
 
@@ -122,11 +134,14 @@ internal sealed class Palette
             CurrentLine = dataGrip ? DesignTokens.RowAlternate : Colors(scheme.CurrentLine),
             Selection = selection,
             Caret = dataGrip ? DesignTokens.SyntaxIdentifier : Colors(scheme.Cursor),
-            FindMatch = Colors(scheme.IsDark ? 0x80A27A00u : 0x80FFD54Fu),
+            FindMatch = scheme.IsDark ? DesignTokens.EditorFindMatchDark : DesignTokens.EditorFindMatchLight,
             CurrentStatement = Colors(scheme.CurrentStatement),
             BracketFill = selection,
             BracketBorder = lineNumber,
-            FoldChip = Color.FromArgb(0x30, lineNumber.R, lineNumber.G, lineNumber.B),
+            FoldChip = DesignTokens.WithAlpha(lineNumber, 0x30),
+            Success = scheme.IsDark ? DesignTokens.Green : SystemFallbacks.SuccessLight,
+            Error = scheme.IsDark ? DesignTokens.Red : SystemFallbacks.CriticalLight,
+            Warning = scheme.IsDark ? DesignTokens.Pending : SystemFallbacks.CautionLight,
             // Names the user wrote, punctuation and quoted names read as text, as the macOS editor colors them.
             Syntax = dataGrip
                 ? [null, DesignTokens.SyntaxKeyword, DesignTokens.SyntaxString, null, DesignTokens.SyntaxNumber,

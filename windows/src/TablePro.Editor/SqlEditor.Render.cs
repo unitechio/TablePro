@@ -217,6 +217,7 @@ public sealed partial class SqlEditor
 
             context->DrawTextLayout(new D2D_POINT_2F(originX, y), layout.Layout, brushes.Text,
                 D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+            DrawSquiggles(context, layout, rowStart, rowEnd, originX, y, lineHeight);
 
             if (lastOfLine && rows.Folds.IsFolded(line))
             {
@@ -354,6 +355,18 @@ public sealed partial class SqlEditor
             var number = _layouts.GutterNumber((line + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), numbersRight);
             context->DrawTextLayout(new D2D_POINT_2F(0, y), number, caretLines.Contains(line) ? brushes.Text : brushes.LineNumber,
                 D2D1_DRAW_TEXT_OPTIONS_NONE);
+            DrawExecutionMark(context, line, y, lineHeight);
+            if (DiagnosticOnLine(line) is { } severity)
+            {
+                var badge = new D2D1_ELLIPSE
+                {
+                    point = new D2D_POINT_2F(ExecutionColumnWidth + 6, y + lineHeight / 2),
+                    radiusX = 3.5f,
+                    radiusY = 3.5f,
+                };
+                context->FillEllipse(&badge,
+                    severity == EditorDiagnosticSeverity.Error ? brushes.Error : brushes.Warning);
+            }
             if (foldWidth <= 0)
             {
                 continue;
@@ -365,6 +378,59 @@ public sealed partial class SqlEditor
                 continue;
             }
             DrawChevron(context, foldLeft, y, foldWidth, lineHeight, folded);
+        }
+    }
+
+    // A green check (a red cross where the run failed) and the elapsed time, in the column left of the numbers.
+    private unsafe void DrawExecutionMark(ID2D1DeviceContext* context, int line, float y, float lineHeight)
+    {
+        if (!_executionMarks.TryGetValue(line, out var mark))
+        {
+            return;
+        }
+        var brushes = _brushes!;
+        var cy = y + lineHeight / 2;
+        if (mark.Succeeded)
+        {
+            context->DrawLine(new D2D_POINT_2F(4, cy), new D2D_POINT_2F(8, cy + 4), brushes.Success, 1.8f, null);
+            context->DrawLine(new D2D_POINT_2F(8, cy + 4), new D2D_POINT_2F(15, cy - 5), brushes.Success, 1.8f, null);
+        }
+        else
+        {
+            context->DrawLine(new D2D_POINT_2F(5, cy - 4), new D2D_POINT_2F(13, cy + 4), brushes.Error, 1.8f, null);
+            context->DrawLine(new D2D_POINT_2F(13, cy - 4), new D2D_POINT_2F(5, cy + 4), brushes.Error, 1.8f, null);
+        }
+        var elapsed = _layouts!.GutterNumber(mark.ElapsedText, ExecutionColumnWidth - 20);
+        context->DrawTextLayout(new D2D_POINT_2F(18, y), elapsed, brushes.LineNumber, D2D1_DRAW_TEXT_OPTIONS_NONE);
+    }
+
+    // The wavy underline under each diagnostic's range on this row, red for an error and amber for a warning.
+    private unsafe void DrawSquiggles(
+        ID2D1DeviceContext* context, LineLayout layout, int rowStart, int rowEnd, float originX, float y, float lineHeight)
+    {
+        foreach (var diagnostic in _diagnostics)
+        {
+            if (diagnostic.End < rowStart || diagnostic.Start > rowEnd)
+            {
+                continue;
+            }
+            var from = Math.Max(diagnostic.Start, rowStart) - rowStart;
+            var to = Math.Min(Math.Max(diagnostic.End, diagnostic.Start + 1), rowEnd) - rowStart;
+            var x1 = originX + layout.XAt(from);
+            var x2 = Math.Max(x1 + 4, originX + layout.XAt(to));
+            var brush = diagnostic.Severity == EditorDiagnosticSeverity.Error ? _brushes!.Error : _brushes!.Warning;
+            var baseline = y + lineHeight - 2.5f;
+            var x = x1;
+            var up = true;
+            while (x < x2)
+            {
+                var next = Math.Min(x + 2, x2);
+                context->DrawLine(
+                    new D2D_POINT_2F(x, baseline + (up ? -1.2f : 1.2f)),
+                    new D2D_POINT_2F(next, baseline + (up ? 1.2f : -1.2f)), brush, 1.2f, null);
+                x = next;
+                up = !up;
+            }
         }
     }
 

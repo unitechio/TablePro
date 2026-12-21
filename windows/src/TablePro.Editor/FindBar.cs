@@ -242,14 +242,12 @@ internal sealed partial class FindBar : UserControl
     private void ApplyTheme()
     {
         var dark = ActualTheme == ElementTheme.Dark;
-        _frame.Background = new SolidColorBrush(ThemeColors.Theme(
-            "SolidBackgroundFillColorTertiary",
-            ActualTheme,
-            ThemeColors.FromArgb(dark ? 0xFF282828u : 0xFFF9F9F9u)));
-        _frame.BorderBrush = new SolidColorBrush(ThemeColors.Theme(
-            "SurfaceStrokeColorFlyout",
-            ActualTheme,
-            ThemeColors.FromArgb(dark ? 0x33000000u : 0x0F000000u)));
+        _frame.Background = new SolidColorBrush(dark
+            ? DesignTokens.Panel
+            : ThemeColors.Theme("SolidBackgroundFillColorTertiary", ActualTheme, SystemFallbacks.BackgroundTertiaryLight));
+        _frame.BorderBrush = new SolidColorBrush(dark
+            ? DesignTokens.Border
+            : ThemeColors.Theme("SurfaceStrokeColorFlyout", ActualTheme, SystemFallbacks.DividerLight));
     }
 
     private static void FocusBox(TextBox box)

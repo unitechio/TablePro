@@ -305,7 +305,7 @@ internal sealed partial class ResizeGrip : Microsoft.UI.Xaml.Controls.Grid
     public ResizeGrip()
     {
         // Transparent, not null, so the grip takes the pointer.
-        Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(TablePro.Graphics.DesignTokens.Transparent);
         ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast);
     }
 }

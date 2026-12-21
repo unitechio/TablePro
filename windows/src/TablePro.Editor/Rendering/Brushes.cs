@@ -22,6 +22,9 @@ internal sealed unsafe class Brushes : IStyleBrushes, IDisposable
         BracketFill = Create(context, palette.BracketFill);
         BracketBorder = Create(context, palette.BracketBorder);
         FoldChip = Create(context, palette.FoldChip);
+        Success = Create(context, palette.Success);
+        Error = Create(context, palette.Error);
+        Warning = Create(context, palette.Warning);
         _syntax = new ID2D1Brush*[palette.Syntax.Length];
         for (var i = 0; i < palette.Syntax.Length; i++)
         {
@@ -50,6 +53,12 @@ internal sealed unsafe class Brushes : IStyleBrushes, IDisposable
     public ID2D1Brush* BracketBorder { get; }
 
     public ID2D1Brush* FoldChip { get; }
+
+    public ID2D1Brush* Success { get; }
+
+    public ID2D1Brush* Error { get; }
+
+    public ID2D1Brush* Warning { get; }
 
     // Kinds past the syntax table are the editor's own: SelectedText marks high-contrast selected text.
     public const byte SelectedText = 200;
