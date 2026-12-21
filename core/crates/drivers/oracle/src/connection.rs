@@ -380,7 +380,22 @@ impl Connection for OracleConnection {
         };
         let (sql, params) = catalog::objects_query(schema);
         let rows = self.query_rows(&sql, &params, &options).await?;
-        Ok(catalog::map_objects(rows))
+        let mut objects = catalog::map_objects(rows);
+        // A scoped read also carries each package's routines and types,
+        // so the tree opens a package into what it declares. An
+        // all-schemas read leaves them out: the dictionary's packages
+        // alone declare tens of thousands. A member read that fails
+        // leaves the objects themselves standing.
+        if let Some(schema) = schema {
+            let params = text_params(&[schema]);
+            if let Ok(rows) = self.query_rows(catalog::PACKAGE_ROUTINES_SQL, &params, &options).await {
+                objects.extend(catalog::map_package_routines(rows));
+            }
+            if let Ok(rows) = self.query_rows(catalog::PACKAGE_TYPES_SQL, &params, &options).await {
+                objects.extend(catalog::map_package_types(rows));
+            }
+        }
+        Ok(objects)
     }
 
     async fn fetch_columns(&self, table: &TableRef, options: CallOptions) -> Result<Vec<ColumnInfo>, DriverError> {
@@ -521,17 +536,30 @@ impl Connection for OracleConnection {
             .clone()
             .filter(|schema| !schema.is_empty())
             .unwrap_or_else(|| self.current_schema.clone());
-        let metadata_type = match object.kind {
-            ObjectKind::Table | ObjectKind::PartitionedTable => "TABLE",
-            ObjectKind::View => "VIEW",
-            ObjectKind::MaterializedView => "MATERIALIZED_VIEW",
-            ObjectKind::Sequence => "SEQUENCE",
-            ObjectKind::Function => "FUNCTION",
-            ObjectKind::Procedure => "PROCEDURE",
-            ObjectKind::Trigger => "TRIGGER",
+        // A package member's definition is the package specification
+        // that declares it; the member has no source of its own.
+        let member_of = match object.kind {
+            ObjectKind::Function | ObjectKind::Procedure | ObjectKind::Type => object.parent_table.as_deref(),
+            _ => None,
+        };
+        let (metadata_type, name) = match (object.kind, member_of) {
+            (_, Some(package)) => ("PACKAGE", package),
+            (ObjectKind::Table | ObjectKind::PartitionedTable, _) => ("TABLE", object.name.as_str()),
+            (ObjectKind::View, _) => ("VIEW", object.name.as_str()),
+            (ObjectKind::MaterializedView, _) => ("MATERIALIZED_VIEW", object.name.as_str()),
+            (ObjectKind::Sequence, _) => ("SEQUENCE", object.name.as_str()),
+            (ObjectKind::Function, _) => ("FUNCTION", object.name.as_str()),
+            (ObjectKind::Procedure, _) => ("PROCEDURE", object.name.as_str()),
+            (ObjectKind::Trigger, _) => ("TRIGGER", object.name.as_str()),
+            (ObjectKind::Package, _) => ("PACKAGE", object.name.as_str()),
+            (ObjectKind::PackageBody, _) => ("PACKAGE_BODY", object.name.as_str()),
+            (ObjectKind::Type, _) => ("TYPE", object.name.as_str()),
+            (ObjectKind::TypeBody, _) => ("TYPE_BODY", object.name.as_str()),
+            (ObjectKind::Synonym, _) => ("SYNONYM", object.name.as_str()),
+            (ObjectKind::DbLink, _) => ("DB_LINK", object.name.as_str()),
             _ => return Ok(None),
         };
-        if let Ok(Some(sql)) = self.get_ddl(metadata_type, &object.name, &schema, &options).await {
+        if let Ok(Some(sql)) = self.get_ddl(metadata_type, name, &schema, &options).await {
             return Ok(Some(ObjectDefinition {
                 sql,
                 database: None,
@@ -787,19 +815,32 @@ impl OracleConnection {
         schema: &str,
         options: &CallOptions,
     ) -> Result<Option<String>, DriverError> {
+        // A package member falls back to the specification's source,
+        // as its definition above does.
+        let member_of = match object.kind {
+            ObjectKind::Function | ObjectKind::Procedure | ObjectKind::Type => object.parent_table.as_deref(),
+            _ => None,
+        };
         match object.kind {
-            ObjectKind::Function | ObjectKind::Procedure | ObjectKind::Trigger => {
-                let kind = match object.kind {
-                    ObjectKind::Function => "FUNCTION",
-                    ObjectKind::Procedure => "PROCEDURE",
-                    _ => "TRIGGER",
+            ObjectKind::Function
+            | ObjectKind::Procedure
+            | ObjectKind::Trigger
+            | ObjectKind::Package
+            | ObjectKind::PackageBody
+            | ObjectKind::Type
+            | ObjectKind::TypeBody => {
+                let (kind, name) = match (object.kind, member_of) {
+                    (_, Some(package)) => ("PACKAGE", package),
+                    (ObjectKind::Function, _) => ("FUNCTION", object.name.as_str()),
+                    (ObjectKind::Procedure, _) => ("PROCEDURE", object.name.as_str()),
+                    (ObjectKind::Package, _) => ("PACKAGE", object.name.as_str()),
+                    (ObjectKind::PackageBody, _) => ("PACKAGE BODY", object.name.as_str()),
+                    (ObjectKind::Type, _) => ("TYPE", object.name.as_str()),
+                    (ObjectKind::TypeBody, _) => ("TYPE BODY", object.name.as_str()),
+                    _ => ("TRIGGER", object.name.as_str()),
                 };
                 let rows = self
-                    .query_rows(
-                        catalog::SOURCE_SQL,
-                        &text_params(&[schema, kind, &object.name]),
-                        options,
-                    )
+                    .query_rows(catalog::SOURCE_SQL, &text_params(&[schema, kind, name]), options)
                     .await?;
                 let lines: Vec<String> = rows
                     .iter()
@@ -826,6 +867,20 @@ impl OracleConnection {
                     .query_rows(catalog::SEQUENCE_SQL, &text_params(&[schema, &object.name]), options)
                     .await?;
                 Ok(rows.first().map(|row| catalog::sequence_ddl(schema, &object.name, row)))
+            }
+            ObjectKind::Synonym => {
+                let rows = self
+                    .query_rows(catalog::SYNONYM_SQL, &text_params(&[schema, &object.name]), options)
+                    .await?;
+                Ok(rows
+                    .first()
+                    .and_then(|row| catalog::synonym_ddl(schema, &object.name, row)))
+            }
+            ObjectKind::DbLink => {
+                let rows = self
+                    .query_rows(catalog::DB_LINK_SQL, &text_params(&[schema, &object.name]), options)
+                    .await?;
+                Ok(rows.first().map(|row| catalog::db_link_ddl(schema, &object.name, row)))
             }
             _ => Ok(None),
         }

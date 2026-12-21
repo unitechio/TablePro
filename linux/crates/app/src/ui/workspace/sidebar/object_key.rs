@@ -48,7 +48,16 @@ impl ObjectKey {
             return parent.is_none().then(|| Self::rows(TableRef::new(schema, name)));
         }
         let kind = definition_kind(&code)?;
-        if (kind == ObjectKind::Trigger) != parent.as_deref().is_some_and(|parent| !parent.is_empty()) {
+        // A trigger names its table and a package member its package;
+        // every other definition stands alone.
+        let parented = matches!(
+            kind,
+            ObjectKind::Trigger | ObjectKind::Function | ObjectKind::Procedure | ObjectKind::Type
+        );
+        if parent.as_deref().is_some_and(|parent| parent.is_empty())
+            || (kind == ObjectKind::Trigger && parent.is_none())
+            || (!parented && parent.is_some())
+        {
             return None;
         }
         Some(Self(ObjectTarget::Definition(ObjectInfo {
@@ -66,6 +75,12 @@ fn definition_code(kind: ObjectKind) -> Option<&'static str> {
         ObjectKind::Procedure => "procedure",
         ObjectKind::Sequence => "sequence",
         ObjectKind::Trigger => "trigger",
+        ObjectKind::Package => "package",
+        ObjectKind::PackageBody => "package_body",
+        ObjectKind::Type => "type",
+        ObjectKind::TypeBody => "type_body",
+        ObjectKind::Synonym => "synonym",
+        ObjectKind::DbLink => "db_link",
         _ => return None,
     })
 }
@@ -76,6 +91,12 @@ fn definition_kind(code: &str) -> Option<ObjectKind> {
         "procedure" => ObjectKind::Procedure,
         "sequence" => ObjectKind::Sequence,
         "trigger" => ObjectKind::Trigger,
+        "package" => ObjectKind::Package,
+        "package_body" => ObjectKind::PackageBody,
+        "type" => ObjectKind::Type,
+        "type_body" => ObjectKind::TypeBody,
+        "synonym" => ObjectKind::Synonym,
+        "db_link" => ObjectKind::DbLink,
         _ => return None,
     })
 }
@@ -126,7 +147,9 @@ mod tests {
         assert_eq!(ObjectKey::from_variant(&target("table", None)), None);
         assert_eq!(ObjectKey::from_variant(&target("trigger", None)), None);
         assert_eq!(ObjectKey::from_variant(&target("trigger", Some(""))), None);
-        assert_eq!(ObjectKey::from_variant(&target("function", Some("orders"))), None);
+        assert!(ObjectKey::from_variant(&target("function", Some("billing"))).is_some());
+        assert_eq!(ObjectKey::from_variant(&target("package", Some("billing"))), None);
+        assert!(ObjectKey::from_variant(&target("package", None)).is_some());
         assert!(ObjectKey::from_variant(&target("sequence", None)).is_some());
         let empty_name = (None::<String>, String::new(), ROWS.to_owned(), None::<String>).to_variant();
         assert_eq!(ObjectKey::from_variant(&empty_name), None);

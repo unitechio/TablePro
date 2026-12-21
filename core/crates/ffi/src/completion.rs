@@ -112,15 +112,20 @@ enum ProposalKind {
 }
 
 impl ProposalKind {
-    // A sequence, a trigger or a key is never named on its own in a statement.
+    // A sequence, a trigger, a database link or a key is never named on
+    // its own in a statement; a package, type or synonym is.
     fn for_object(kind: ObjectKind) -> Option<Self> {
         match kind {
-            ObjectKind::Table | ObjectKind::PartitionedTable | ObjectKind::ForeignTable | ObjectKind::Dictionary => {
-                Some(Self::Table)
-            }
+            ObjectKind::Table
+            | ObjectKind::PartitionedTable
+            | ObjectKind::ForeignTable
+            | ObjectKind::Dictionary
+            | ObjectKind::Synonym => Some(Self::Table),
             ObjectKind::View => Some(Self::View),
             ObjectKind::MaterializedView => Some(Self::MaterializedView),
-            ObjectKind::Function | ObjectKind::Procedure => Some(Self::Function),
+            ObjectKind::Function | ObjectKind::Procedure | ObjectKind::Package | ObjectKind::Type => {
+                Some(Self::Function)
+            }
             _ => None,
         }
     }
@@ -355,7 +360,21 @@ fn candidates(
     let general = matches!(scope, CompletionScope::General { .. });
     for object in answer.objects.iter().flat_map(|objects| objects.iter()) {
         if let Some(kind) = object_kind(object, general) {
-            proposals.push(Candidate::new(kind, &object.name, identifier(&object.name)));
+            // A package member is named through its package, so the
+            // proposal carries the qualified name it is typed as.
+            let label = match (&object.parent_table, object.kind) {
+                (Some(package), ObjectKind::Function | ObjectKind::Procedure | ObjectKind::Type) => {
+                    format!("{package}.{}", object.name)
+                }
+                _ => object.name.clone(),
+            };
+            let insert = match (&object.parent_table, object.kind) {
+                (Some(package), ObjectKind::Function | ObjectKind::Procedure | ObjectKind::Type) => {
+                    format!("{}.{}", identifier(package), identifier(&object.name))
+                }
+                _ => identifier(&object.name),
+            };
+            proposals.push(Candidate::new(kind, &label, insert));
         }
     }
     if general {

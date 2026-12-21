@@ -59,6 +59,15 @@ internal static class CatalogDialogs
             DroppableObject.View => "DropViewTitle",
             DroppableObject.MaterializedView => "DropMaterializedViewTitle",
             DroppableObject.ForeignTable => "DropForeignTableTitle",
+            DroppableObject.Function => "DropFunctionTitle",
+            DroppableObject.Procedure => "DropProcedureTitle",
+            DroppableObject.Trigger => "DropTriggerTitle",
+            DroppableObject.Package => "DropPackageTitle",
+            DroppableObject.PackageBody => "DropPackageBodyTitle",
+            DroppableObject.Type => "DropTypeTitle",
+            DroppableObject.TypeBody => "DropTypeBodyTitle",
+            DroppableObject.Synonym => "DropSynonymTitle",
+            DroppableObject.DbLink => "DropDbLinkTitle",
             _ => "DropSequenceTitle",
         };
         var form = new Form(Strings.Format(title, name.Name), Strings.Get("DropObjectMessage"), "DropAction");

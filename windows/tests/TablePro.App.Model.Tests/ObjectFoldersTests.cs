@@ -104,10 +104,74 @@ public sealed class ObjectFoldersTests
     public void RoutinesTriggersAndSequencesOpenTheirDefinition()
     {
         Assert.All(
-            [ObjectKind.Function, ObjectKind.Procedure, ObjectKind.Trigger, ObjectKind.Sequence],
+            [
+                ObjectKind.Function, ObjectKind.Procedure, ObjectKind.Trigger, ObjectKind.Sequence,
+                ObjectKind.Package, ObjectKind.PackageBody, ObjectKind.Type, ObjectKind.TypeBody,
+                ObjectKind.Synonym, ObjectKind.DbLink,
+            ],
             kind => Assert.True(ObjectFolders.HasDefinition(kind)));
         Assert.All(
             [ObjectKind.Table, ObjectKind.View, ObjectKind.Key, ObjectKind.Dictionary, ObjectKind.Other],
             kind => Assert.False(ObjectFolders.HasDefinition(kind)));
+    }
+
+    [Fact]
+    public void OracleObjectsGroupIntoTheirFoldersInDataGripOrder()
+    {
+        var folders = ObjectFolders.Group(
+            [
+                Entry("syn", ObjectKind.Synonym), Entry("pkg", ObjectKind.Package),
+                Entry("link", ObjectKind.DbLink), Entry("typ", ObjectKind.Type),
+                Entry("seq", ObjectKind.Sequence), Entry("tbl"),
+            ],
+            CultureInfo.InvariantCulture);
+
+        Assert.Equal(
+            [
+                FolderKind.Tables, FolderKind.DbLinks, FolderKind.Sequences, FolderKind.Packages,
+                FolderKind.Types, FolderKind.Synonyms,
+            ],
+            folders.Select(folder => folder.Kind));
+    }
+
+    [Fact]
+    public void APackageOpensIntoItsBodyRoutinesAndTypes()
+    {
+        var package = new ObjectEntry("CRM", "BILLING", ObjectKind.Package, null);
+        var folders = ObjectFolders.Group(
+            [
+                package,
+                new ObjectEntry("CRM", "BILLING", ObjectKind.PackageBody, null),
+                new ObjectEntry("CRM", "POST", ObjectKind.Procedure, "BILLING"),
+                new ObjectEntry("CRM", "TOTAL", ObjectKind.Function, "BILLING"),
+                new ObjectEntry("CRM", "AMOUNTS", ObjectKind.Type, "BILLING"),
+                Entry("standalone", ObjectKind.Function, "CRM"),
+                new ObjectEntry("CRM", "ORPHAN", ObjectKind.Procedure, "GONE"),
+            ],
+            CultureInfo.InvariantCulture);
+
+        var packages = folders.Single(folder => folder.Kind == FolderKind.Packages);
+        Assert.Equal([package], packages.Objects);
+        Assert.Equal(
+            [ObjectKind.PackageBody, ObjectKind.Procedure, ObjectKind.Function, ObjectKind.Type],
+            packages.Members[package].Select(entry => entry.Kind));
+        // A routine whose package is not listed keeps its own row.
+        var procedures = folders.Single(folder => folder.Kind == FolderKind.Procedures);
+        Assert.Equal(["ORPHAN"], procedures.Objects.Select(entry => entry.Name));
+        Assert.True(ObjectFolders.IsPackageMember(packages.Members[package][1]));
+        Assert.False(ObjectFolders.IsPackageMember(package));
+    }
+
+    [Fact]
+    public void ATypeOpensIntoItsBody()
+    {
+        var type = new ObjectEntry("CRM", "EMP_T", ObjectKind.Type, null);
+        var folders = ObjectFolders.Group(
+            [type, new ObjectEntry("CRM", "EMP_T", ObjectKind.TypeBody, null)],
+            CultureInfo.InvariantCulture);
+
+        var types = folders.Single(folder => folder.Kind == FolderKind.Types);
+        Assert.Equal([type], types.Objects);
+        Assert.Equal([ObjectKind.TypeBody], types.Members[type].Select(entry => entry.Kind));
     }
 }

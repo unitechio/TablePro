@@ -112,6 +112,7 @@ fn a_default_object_drop_names_the_object_by_its_keyword_and_refuses_what_the_en
         drop_materialized_view: true,
         drop_foreign_table: true,
         drop_sequence: true,
+        drop_definition_objects: true,
         drop_object_cascade: true,
         ..CatalogCapabilities::default()
     };
@@ -135,6 +136,15 @@ fn a_default_object_drop_names_the_object_by_its_keyword_and_refuses_what_the_en
             "DROP MATERIALIZED VIEW \"app\".\"re\"\"cent\" CASCADE",
             "DROP FOREIGN TABLE \"app\".\"re\"\"cent\" CASCADE",
             "DROP SEQUENCE \"app\".\"re\"\"cent\" CASCADE",
+            "DROP FUNCTION \"app\".\"re\"\"cent\" CASCADE",
+            "DROP PROCEDURE \"app\".\"re\"\"cent\" CASCADE",
+            "DROP TRIGGER \"app\".\"re\"\"cent\" CASCADE",
+            "DROP PACKAGE \"app\".\"re\"\"cent\" CASCADE",
+            "DROP PACKAGE BODY \"app\".\"re\"\"cent\" CASCADE",
+            "DROP TYPE \"app\".\"re\"\"cent\" CASCADE",
+            "DROP TYPE BODY \"app\".\"re\"\"cent\" CASCADE",
+            "DROP SYNONYM \"app\".\"re\"\"cent\" CASCADE",
+            "DROP DATABASE LINK \"app\".\"re\"\"cent\" CASCADE",
         ]
     );
     let views_only = CatalogCapabilities {

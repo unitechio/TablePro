@@ -2506,7 +2506,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         node.HasUnrealizedChildren = false;
         foreach (var entry in folder.Objects.Take(ObjectFolders.PageSize))
         {
-            node.Children.Add(MarkPending(EntryNode(entry, showSchema: false)));
+            node.Children.Add(MarkPending(EntryNode(entry, showSchema: false, MembersOf(folder, entry))));
         }
 
         if (folder.Objects.Count > ObjectFolders.PageSize)
@@ -2526,15 +2526,29 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         }
     }
 
-    // A row that has columns opens into its columns, indexes and foreign keys (WorkspaceView.Structure).
-    private static ObjectNode EntryNode(ObjectEntry entry, bool showSchema) =>
+    private static IReadOnlyList<ObjectEntry>? MembersOf(ObjectFolder folder, ObjectEntry entry) =>
+        folder.Members.TryGetValue(entry, out var members) ? members : null;
+
+    // A row that has columns opens into its columns, indexes and foreign keys (WorkspaceView.Structure); a
+    // package or type row opens into the members its folder holds for it.
+    private static ObjectNode EntryNode(
+        ObjectEntry entry,
+        bool showSchema,
+        IReadOnlyList<ObjectEntry>? members = null) =>
         new(ObjectNodeKind.Item, entry.Name)
         {
             Entry = entry,
             Schema = entry.Schema,
-            Detail = showSchema ? entry.Schema ?? string.Empty : string.Empty,
+            Detail = members is { Count: > 0 }
+                ? members.Count.ToString(CultureInfo.CurrentCulture)
+                : showSchema
+                    ? ObjectFolders.IsPackageMember(entry)
+                        ? entry.ParentTable ?? string.Empty
+                        : entry.Schema ?? string.Empty
+                    : string.Empty,
             Icon = IconOf(entry.Kind),
-            HasUnrealizedChildren = HasStructure(entry),
+            Members = members,
+            HasUnrealizedChildren = HasStructure(entry) || members is { Count: > 0 },
         };
 
     // The tree's row and the object's tab show the same symbol.
@@ -2543,6 +2557,10 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         ObjectKind.View or ObjectKind.MaterializedView => Symbol.View,
         ObjectKind.Sequence => Symbol.Sort,
         ObjectKind.Function or ObjectKind.Procedure => Symbol.Calculator,
+        ObjectKind.Package or ObjectKind.PackageBody => Symbol.Library,
+        ObjectKind.Type or ObjectKind.TypeBody => Symbol.Document,
+        ObjectKind.Synonym => Symbol.Link,
+        ObjectKind.DbLink => Symbol.Globe,
         ObjectKind.Trigger => Symbol.Flag,
         ObjectKind.Key => Symbol.Tag,
         _ => Symbol.ViewAll,
@@ -2577,6 +2595,14 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
                 ShowListMessage(Strings.Error(exception.Error));
             }
         }
+        else if (node.Kind == ObjectNodeKind.Item && node.Members is { } members)
+        {
+            node.HasUnrealizedChildren = false;
+            foreach (var member in members)
+            {
+                node.Children.Add(MarkPending(EntryNode(member, showSchema: false)));
+            }
+        }
         else if (node.Kind == ObjectNodeKind.Item)
         {
             await RealizeStructureAsync(node).ConfigureAwait(true);
@@ -2603,7 +2629,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
                 break;
             case ObjectNodeKind.ShowAll when node.Folder is { } folder:
                 ShowList(
-                    [.. folder.Objects.Select(entry => EntryNode(entry, showSchema: false))],
+                    [.. folder.Objects.Select(entry => EntryNode(entry, showSchema: false, MembersOf(folder, entry)))],
                     Strings.Format("FolderListHeader", Strings.Get("Folder_" + folder.Kind), folder.Objects.Count));
                 break;
             case ObjectNodeKind.Column or ObjectNodeKind.Index or ObjectNodeKind.ForeignKey when node.Owner is { } owner:

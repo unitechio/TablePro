@@ -35,7 +35,15 @@ pub(crate) fn map_schemas(rows: Vec<Vec<Value>>, current_schema: &str) -> Vec<Sc
 /// materialized view's container table shares its name, so the table
 /// row is left out where the view row stands for both.
 pub(crate) fn objects_query(schema: Option<&str>) -> (String, Vec<Value>) {
-    let filter = if schema.is_some() { "AND o.OWNER = :1 " } else { "" };
+    // A public database link belongs to no schema the tree lists, so a
+    // scoped read carries it beside the schema's own objects; public
+    // synonyms stay out, as a fresh database holds over a thousand of
+    // them for the dictionary alone.
+    let filter = if schema.is_some() {
+        "AND (o.OWNER = :1 OR (o.OWNER = 'PUBLIC' AND o.OBJECT_TYPE = 'DATABASE LINK')) "
+    } else {
+        ""
+    };
     let sql = format!(
         "SELECT o.OWNER, o.OBJECT_NAME, o.OBJECT_TYPE, t.PARTITIONED, tr.TABLE_NAME \
          FROM ALL_OBJECTS o \
@@ -44,7 +52,8 @@ pub(crate) fn objects_query(schema: Option<&str>) -> (String, Vec<Value>) {
          LEFT JOIN ALL_TRIGGERS tr ON tr.OWNER = o.OWNER AND tr.TRIGGER_NAME = o.OBJECT_NAME \
          AND o.OBJECT_TYPE = 'TRIGGER' \
          WHERE o.OBJECT_TYPE IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'SEQUENCE', \
-         'FUNCTION', 'PROCEDURE', 'TRIGGER') \
+         'FUNCTION', 'PROCEDURE', 'TRIGGER', 'PACKAGE', 'PACKAGE BODY', 'TYPE', \
+         'TYPE BODY', 'SYNONYM', 'DATABASE LINK') \
          AND o.OBJECT_NAME NOT LIKE 'BIN$%' \
          AND NOT (o.OBJECT_TYPE = 'TABLE' AND EXISTS (SELECT 1 FROM ALL_OBJECTS mv \
          WHERE mv.OWNER = o.OWNER AND mv.OBJECT_NAME = o.OBJECT_NAME \
@@ -70,6 +79,12 @@ pub(crate) fn map_objects(rows: Vec<Vec<Value>>) -> Vec<ObjectInfo> {
                 "SEQUENCE" => ObjectKind::Sequence,
                 "FUNCTION" => ObjectKind::Function,
                 "PROCEDURE" => ObjectKind::Procedure,
+                "PACKAGE" => ObjectKind::Package,
+                "PACKAGE BODY" => ObjectKind::PackageBody,
+                "TYPE" => ObjectKind::Type,
+                "TYPE BODY" => ObjectKind::TypeBody,
+                "SYNONYM" => ObjectKind::Synonym,
+                "DATABASE LINK" => ObjectKind::DbLink,
                 "TRIGGER" => {
                     return Some(match text_at(row, 4) {
                         Some(table) => ObjectInfo::trigger(Some(schema), name, table),
@@ -79,6 +94,54 @@ pub(crate) fn map_objects(rows: Vec<Vec<Value>>) -> Vec<ObjectInfo> {
                 _ => return None,
             };
             Some(ObjectInfo::new(Some(schema), name, kind))
+        })
+        .collect()
+}
+
+/// The routines a schema's packages declare. ALL_PROCEDURES names each
+/// subprogram; a return argument in ALL_ARGUMENTS is what tells a
+/// function from a procedure. Overloads share one row per name, as the
+/// tree names a routine once.
+pub(crate) const PACKAGE_ROUTINES_SQL: &str = "SELECT p.OWNER, p.OBJECT_NAME, p.PROCEDURE_NAME, \
+    MAX(CASE WHEN a.ARGUMENT_NAME IS NULL AND a.POSITION = 0 THEN 1 ELSE 0 END) \
+    FROM ALL_PROCEDURES p \
+    LEFT JOIN ALL_ARGUMENTS a ON a.OWNER = p.OWNER AND a.PACKAGE_NAME = p.OBJECT_NAME \
+    AND a.OBJECT_NAME = p.PROCEDURE_NAME AND a.SUBPROGRAM_ID = p.SUBPROGRAM_ID \
+    WHERE p.OWNER = :1 AND p.OBJECT_TYPE = 'PACKAGE' AND p.PROCEDURE_NAME IS NOT NULL \
+    GROUP BY p.OWNER, p.OBJECT_NAME, p.PROCEDURE_NAME \
+    ORDER BY p.OBJECT_NAME, p.PROCEDURE_NAME";
+
+/// The types a schema's packages declare: object, collection and alias
+/// (subtype) types alike, as ALL_PLSQL_TYPES lists them.
+pub(crate) const PACKAGE_TYPES_SQL: &str = "SELECT OWNER, PACKAGE_NAME, TYPE_NAME \
+    FROM ALL_PLSQL_TYPES WHERE OWNER = :1 AND PACKAGE_NAME IS NOT NULL \
+    ORDER BY PACKAGE_NAME, TYPE_NAME";
+
+pub(crate) fn map_package_routines(rows: Vec<Vec<Value>>) -> Vec<ObjectInfo> {
+    rows.iter()
+        .filter_map(|row| {
+            let schema = text_at(row, 0)?;
+            let package = text_at(row, 1)?;
+            let name = text_at(row, 2)?;
+            let kind = if i64_at(row, 3) == Some(1) {
+                ObjectKind::Function
+            } else {
+                ObjectKind::Procedure
+            };
+            Some(ObjectInfo::member(Some(schema), name, kind, package))
+        })
+        .collect()
+}
+
+pub(crate) fn map_package_types(rows: Vec<Vec<Value>>) -> Vec<ObjectInfo> {
+    rows.iter()
+        .filter_map(|row| {
+            Some(ObjectInfo::member(
+                Some(text_at(row, 0)?),
+                text_at(row, 2)?,
+                ObjectKind::Type,
+                text_at(row, 1)?,
+            ))
         })
         .collect()
 }
@@ -414,6 +477,47 @@ pub(crate) fn sequence_ddl(schema: &str, name: &str, row: &[Value]) -> String {
     )
 }
 
+pub(crate) const SYNONYM_SQL: &str = "SELECT TABLE_OWNER, TABLE_NAME, DB_LINK FROM ALL_SYNONYMS \
+    WHERE OWNER = :1 AND SYNONYM_NAME = :2";
+
+pub(crate) fn synonym_ddl(schema: &str, name: &str, row: &[Value]) -> Option<String> {
+    let target = text_at(row, 1)?;
+    let mut sql = if schema == "PUBLIC" {
+        format!("CREATE PUBLIC SYNONYM {}", quote(name))
+    } else {
+        format!("CREATE SYNONYM {}.{}", quote(schema), quote(name))
+    };
+    sql.push_str(" FOR ");
+    if let Some(owner) = text_at(row, 0).filter(|owner| !owner.is_empty()) {
+        sql.push_str(&format!("{}.", quote(&owner)));
+    }
+    sql.push_str(&quote(&target));
+    if let Some(link) = text_at(row, 2).filter(|link| !link.is_empty()) {
+        sql.push_str(&format!("@{}", quote(&link)));
+    }
+    Some(sql)
+}
+
+pub(crate) const DB_LINK_SQL: &str = "SELECT USERNAME, HOST FROM ALL_DB_LINKS \
+    WHERE OWNER = :1 AND DB_LINK = :2";
+
+/// The link's password is the server's to keep, so the definition
+/// names the user and host and leaves the credential out.
+pub(crate) fn db_link_ddl(schema: &str, name: &str, row: &[Value]) -> String {
+    let mut sql = if schema == "PUBLIC" {
+        format!("CREATE PUBLIC DATABASE LINK {}", quote(name))
+    } else {
+        format!("CREATE DATABASE LINK {}", quote(name))
+    };
+    if let Some(user) = text_at(row, 0).filter(|user| !user.is_empty()) {
+        sql.push_str(&format!(" CONNECT TO {}", quote(&user)));
+    }
+    if let Some(host) = text_at(row, 1).filter(|host| !host.is_empty()) {
+        sql.push_str(&format!(" USING {}", crate::dialect::quote_text(&host)));
+    }
+    sql
+}
+
 pub(crate) const CHARSET_SQL: &str = "SELECT PARAMETER, VALUE FROM NLS_DATABASE_PARAMETERS \
     WHERE PARAMETER IN ('NLS_CHARACTERSET', 'NLS_NCHAR_CHARACTERSET')";
 
@@ -474,7 +578,7 @@ mod tests {
     #[test]
     fn objects_query_binds_the_schema() {
         let (sql, params) = objects_query(Some("HR"));
-        assert!(sql.contains("AND o.OWNER = :1 ORDER BY"), "{sql}");
+        assert!(sql.contains("o.OWNER = :1 OR (o.OWNER = 'PUBLIC'"), "{sql}");
         assert_eq!(params, [text("HR")]);
         let (sql, params) = objects_query(None);
         assert!(!sql.contains(":1"), "{sql}");
@@ -489,11 +593,34 @@ mod tests {
             vec![text("HR"), text("EMP_V"), text("VIEW"), Value::Null, Value::Null],
             vec![text("HR"), text("EMP_TRG"), text("TRIGGER"), Value::Null, text("EMP")],
             vec![text("HR"), text("PKG"), text("PACKAGE"), Value::Null, Value::Null],
+            vec![text("HR"), text("PKG"), text("PACKAGE BODY"), Value::Null, Value::Null],
+            vec![text("HR"), text("EMP_T"), text("TYPE"), Value::Null, Value::Null],
+            vec![text("HR"), text("EMP_T"), text("TYPE BODY"), Value::Null, Value::Null],
+            vec![text("HR"), text("EMP_SYN"), text("SYNONYM"), Value::Null, Value::Null],
+            vec![
+                text("PUBLIC"),
+                text("REMOTE"),
+                text("DATABASE LINK"),
+                Value::Null,
+                Value::Null,
+            ],
+            vec![text("HR"), text("EMP_IX"), text("INDEX"), Value::Null, Value::Null],
         ];
         let objects = map_objects(rows);
-        assert_eq!(objects.len(), 3);
+        assert_eq!(objects.len(), 9);
         assert_eq!(objects[0].kind, ObjectKind::PartitionedTable);
         assert_eq!(objects[2].parent_table.as_deref(), Some("EMP"));
+        assert_eq!(
+            objects[3..].iter().map(|object| object.kind).collect::<Vec<_>>(),
+            [
+                ObjectKind::Package,
+                ObjectKind::PackageBody,
+                ObjectKind::Type,
+                ObjectKind::TypeBody,
+                ObjectKind::Synonym,
+                ObjectKind::DbLink,
+            ]
+        );
     }
 
     #[test]
@@ -540,6 +667,39 @@ mod tests {
         assert!(columns[1].info.is_generated);
         assert_eq!(columns[1].info.column_type.name, "VARCHAR2(100 CHAR)");
         assert!(columns[1].attributes.generated.is_some());
+    }
+
+    #[test]
+    fn package_members_map_routines_and_types_with_their_package() {
+        let routines = map_package_routines(vec![
+            vec![text("CRM"), text("BILLING"), text("TOTAL"), Value::Int(1)],
+            vec![text("CRM"), text("BILLING"), text("POST"), Value::Int(0)],
+        ]);
+        assert_eq!(routines[0].kind, ObjectKind::Function);
+        assert_eq!(routines[1].kind, ObjectKind::Procedure);
+        assert_eq!(routines[0].parent_table.as_deref(), Some("BILLING"));
+        let types = map_package_types(vec![vec![text("CRM"), text("BILLING"), text("AMOUNT_LIST")]]);
+        assert_eq!(types[0].kind, ObjectKind::Type);
+        assert_eq!(types[0].parent_table.as_deref(), Some("BILLING"));
+    }
+
+    #[test]
+    fn synonym_and_db_link_definitions_name_their_target_without_a_password() {
+        let synonym = synonym_ddl("CRM", "REMOTE_EMP", &[text("HR"), text("EMPLOYEES"), text("REMOTE")]);
+        assert_eq!(
+            synonym.as_deref(),
+            Some("CREATE SYNONYM \"CRM\".\"REMOTE_EMP\" FOR \"HR\".\"EMPLOYEES\"@\"REMOTE\"")
+        );
+        let public = synonym_ddl("PUBLIC", "EMP", &[text("HR"), text("EMPLOYEES"), Value::Null]);
+        assert_eq!(
+            public.as_deref(),
+            Some("CREATE PUBLIC SYNONYM \"EMP\" FOR \"HR\".\"EMPLOYEES\"")
+        );
+        let link = db_link_ddl("PUBLIC", "REMOTE", &[text("SCOTT"), text("db.example:1521/ORCL")]);
+        assert_eq!(
+            link,
+            "CREATE PUBLIC DATABASE LINK \"REMOTE\" CONNECT TO \"SCOTT\" USING 'db.example:1521/ORCL'"
+        );
     }
 
     #[test]

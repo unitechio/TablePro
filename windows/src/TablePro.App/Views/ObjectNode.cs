@@ -59,6 +59,9 @@ public sealed partial class ObjectNode : INotifyPropertyChanged
 
     public ObjectFolder? Folder { get; set; }
 
+    // What a package or type row opens into: its body, routines and types.
+    public IReadOnlyList<ObjectEntry>? Members { get; set; }
+
     public ObservableCollection<ObjectNode> Children { get; } = [];
 
     public bool StartsExpanded { get; set; }

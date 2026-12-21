@@ -23,7 +23,7 @@ pub struct ObjectEntry {
     pub schema: Option<String>,
     pub name: String,
     pub kind: ObjectKindTag,
-    /// The table a trigger fires on.
+    /// The object it belongs to: a trigger's table, a package member's package.
     pub parent_table: Option<String>,
 }
 
@@ -38,6 +38,12 @@ pub enum ObjectKindTag {
     Function,
     Procedure,
     Trigger,
+    Package,
+    PackageBody,
+    Type,
+    TypeBody,
+    Synonym,
+    DbLink,
     Dictionary,
     Key,
     /// A kind a later driver reports that this build does not name.
@@ -108,6 +114,12 @@ impl From<ObjectKind> for ObjectKindTag {
             ObjectKind::Function => Self::Function,
             ObjectKind::Procedure => Self::Procedure,
             ObjectKind::Trigger => Self::Trigger,
+            ObjectKind::Package => Self::Package,
+            ObjectKind::PackageBody => Self::PackageBody,
+            ObjectKind::Type => Self::Type,
+            ObjectKind::TypeBody => Self::TypeBody,
+            ObjectKind::Synonym => Self::Synonym,
+            ObjectKind::DbLink => Self::DbLink,
             ObjectKind::Dictionary => Self::Dictionary,
             ObjectKind::Key(_) => Self::Key,
             _ => Self::Other,

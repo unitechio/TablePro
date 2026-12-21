@@ -4,8 +4,9 @@ pub struct ObjectInfo {
     pub schema: Option<String>,
     pub name: String,
     pub kind: ObjectKind,
-    /// The table a trigger fires on, in the trigger's schema. PostgreSQL
-    /// names triggers per table, so two can share a name.
+    /// The object this one belongs to, in its own schema: the table a
+    /// trigger fires on (PostgreSQL names triggers per table, so two can
+    /// share a name), or the package a routine or type is declared in.
     pub parent_table: Option<String>,
 }
 
@@ -16,6 +17,22 @@ impl ObjectInfo {
             name: name.into(),
             kind,
             parent_table: None,
+        }
+    }
+
+    /// A routine or type declared in a package, named by the package it
+    /// belongs to so its definition and completion can qualify it.
+    pub fn member(
+        schema: Option<String>,
+        name: impl Into<String>,
+        kind: ObjectKind,
+        package: impl Into<String>,
+    ) -> Self {
+        Self {
+            schema,
+            name: name.into(),
+            kind,
+            parent_table: Some(package.into()),
         }
     }
 
@@ -45,6 +62,18 @@ pub enum ObjectKind {
     Function,
     Procedure,
     Trigger,
+    /// A PL/SQL package specification; its body is a `PackageBody` of
+    /// the same name.
+    Package,
+    PackageBody,
+    /// A schema-level type (object, collection or subtype); its body,
+    /// where it has methods, is a `TypeBody` of the same name.
+    Type,
+    TypeBody,
+    /// A synonym, private or public, naming another object.
+    Synonym,
+    /// A database link to another database.
+    DbLink,
     Dictionary,
     /// A key of a key-value engine, with the type of value it holds. It
     /// opens in a key tab, not the grid's paging.
@@ -80,7 +109,19 @@ impl ObjectKind {
 
     /// Whether it opens as SQL to read rather than rows to page.
     pub fn has_definition(self) -> bool {
-        matches!(self, Self::Function | Self::Procedure | Self::Sequence | Self::Trigger)
+        matches!(
+            self,
+            Self::Function
+                | Self::Procedure
+                | Self::Sequence
+                | Self::Trigger
+                | Self::Package
+                | Self::PackageBody
+                | Self::Type
+                | Self::TypeBody
+                | Self::Synonym
+                | Self::DbLink
+        )
     }
 
     /// Whether the structure tab can change its columns. A view's
@@ -112,6 +153,18 @@ mod tests {
             assert!(!kind.is_structure_editable(), "{kind:?}");
             assert!(kind.has_definition(), "{kind:?}");
         }
+        for kind in [
+            ObjectKind::Package,
+            ObjectKind::PackageBody,
+            ObjectKind::Type,
+            ObjectKind::TypeBody,
+            ObjectKind::Synonym,
+            ObjectKind::DbLink,
+        ] {
+            assert!(!kind.is_browsable(), "{kind:?}");
+            assert!(!kind.is_structure_editable(), "{kind:?}");
+            assert!(kind.has_definition(), "{kind:?}");
+        }
         assert!(!ObjectKind::Table.has_definition());
         assert!(!ObjectKind::View.has_definition());
     }
@@ -130,6 +183,13 @@ mod tests {
     fn a_partitioned_table_behaves_like_a_table() {
         assert!(ObjectKind::PartitionedTable.is_browsable());
         assert!(ObjectKind::PartitionedTable.is_structure_editable());
+    }
+
+    #[test]
+    fn a_package_member_names_its_package() {
+        let member = ObjectInfo::member(Some("CRM".to_owned()), "total", ObjectKind::Function, "BILLING");
+        assert_eq!(member.kind, ObjectKind::Function);
+        assert_eq!(member.parent_table.as_deref(), Some("BILLING"));
     }
 
     #[test]

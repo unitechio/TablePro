@@ -53,6 +53,12 @@ const OBJECT_KINDS: &[ObjectKind] = &[
     ObjectKind::Function,
     ObjectKind::Procedure,
     ObjectKind::Trigger,
+    ObjectKind::Package,
+    ObjectKind::PackageBody,
+    ObjectKind::Type,
+    ObjectKind::TypeBody,
+    ObjectKind::Synonym,
+    ObjectKind::DbLink,
 ];
 
 static TLS_CAPABILITIES: TlsCapabilities = TlsCapabilities {

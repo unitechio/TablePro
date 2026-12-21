@@ -13,7 +13,7 @@ The beta is a deliberate trade. It speaks to Oracle Database 12 and later, so 10
 - A username ending in `as sysdba` or `as sysoper`, as in `sys as sysdba`, logs in with that role. Any other username is a normal login.
 - A connection URL is `oracle://user:password@host:1521/SERVICE`. The path is the service name. `?sid=XE` names a SID instead, and `?service_name=PROD` a service where the path is empty. An Oracle JDBC thin URL is read too: `jdbc:oracle:thin:@host:1521:XE` names the SID, `jdbc:oracle:thin:@//host:1521/SERVICE` and `jdbc:oracle:thin:@host:1521/SERVICE` the service, each with an optional `user/password@` before the `@`. The OCI and OCI8 JDBC types, a TNS descriptor and a TNS alias are not read.
 - An SSH tunnel works: the client dials a loopback relay the driver holds for the connection's life, and each session, the workspace session, an editor tab or a streamed read, opens its own stream through the tunnel. Only this user's processes are carried by the relay. Where a loopback connection's owner cannot be named, as on macOS, the relay carries no one and the login fails. A TNS alias cannot go through a tunnel, since it resolves to the real host; the long format can.
-- Schemas are users. The sidebar lists tables, views, materialized views, sequences, functions, procedures and triggers. Packages, types, synonyms and database links have no kind in the driver contract, so they do not appear in the sidebar. SQL reaches them as usual.
+- Schemas are users. The sidebar lists tables, views, materialized views, database links, sequences, functions, procedures, packages, types, synonyms and triggers. A package row opens into its body, the routines it declares and the types it declares; a type row opens into its body. Each opens its definition, read through `DBMS_METADATA.GET_DDL` where the login may, and each drops by name from the sidebar menu. A public database link lists beside every schema; public synonyms list only in an all-schemas read, as a fresh database holds over a thousand of them for the dictionary alone.
 
 ## TLS
 
@@ -33,7 +33,7 @@ A run that can hold a password stays out of the query history: `CREATE USER`, `A
 
 ## Not covered
 
-- A PL/SQL debugger, and package, type, synonym and database link browsing in the sidebar.
+- A PL/SQL debugger. A package member's definition is the package specification that declares it, and overloads share one row per routine name.
 - Oracle wallet sign-in beyond a wallet folder as the CA path. A long descriptor's address list is walked by the client, so RAC and SCAN failover work there; the plain host and port form names one host.
 - The OCI and OCI8 drivers, which need Oracle Instant Client. They are refused by name in the connection spec until a backend for them lands.
 - Auto-disconnect after idle time and the transaction control choice are stored in the spec but not applied yet. Keep-alive pings the workspace session; editor tabs are not pinged.

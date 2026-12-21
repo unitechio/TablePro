@@ -30,10 +30,12 @@ public sealed partial class WorkspaceView
 
             items.Add(new PaletteItem
             {
-                FrecencyKey = $"object:{entry.Kind}:{entry.Schema}.{entry.Name}",
+                FrecencyKey = $"object:{entry.Kind}:{entry.Schema}.{entry.ParentTable}.{entry.Name}",
                 Name = entry.Name,
                 Kind = kind,
-                Subtitle = _singleSchema ? string.Empty : entry.Schema ?? string.Empty,
+                Subtitle = ObjectFolders.IsPackageMember(entry)
+                    ? entry.ParentTable ?? string.Empty
+                    : _singleSchema ? string.Empty : entry.Schema ?? string.Empty,
                 SchemaName = entry.Schema,
                 ObjectEntry = entry,
                 IsOpenInTab = open.Any(view => view.Shows(entry.Schema, entry.Name)),
@@ -159,8 +161,9 @@ public sealed partial class WorkspaceView
     {
         ObjectKind.Table or ObjectKind.PartitionedTable or ObjectKind.ForeignTable => PaletteItemKind.Table,
         ObjectKind.View or ObjectKind.MaterializedView => PaletteItemKind.View,
-        ObjectKind.Sequence or ObjectKind.Dictionary => PaletteItemKind.Type,
-        ObjectKind.Function => PaletteItemKind.Function,
+        ObjectKind.Sequence or ObjectKind.Dictionary or ObjectKind.Type or ObjectKind.TypeBody
+            or ObjectKind.Synonym or ObjectKind.DbLink => PaletteItemKind.Type,
+        ObjectKind.Function or ObjectKind.Package or ObjectKind.PackageBody => PaletteItemKind.Function,
         ObjectKind.Procedure => PaletteItemKind.Procedure,
         ObjectKind.Trigger => PaletteItemKind.Trigger,
         ObjectKind.Key => PaletteItemKind.Table,

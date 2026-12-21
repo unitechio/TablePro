@@ -13,7 +13,7 @@ public interface IDefinitionTabView
     void ShowUnavailable(CoreError? failure);
 }
 
-// A function, procedure, trigger or sequence, shown read only as the engine writes its definition.
+// A routine, package, type, synonym, database link, trigger or sequence, shown read only as the engine writes it.
 public sealed class DefinitionTab : IWorkspaceTab
 {
     private readonly ITabSession _session;

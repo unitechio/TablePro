@@ -1058,6 +1058,18 @@
   <data name="Folder_Procedures" xml:space="preserve">
     <value>Procedures</value>
   </data>
+  <data name="Folder_DbLinks" xml:space="preserve">
+    <value>Database links</value>
+  </data>
+  <data name="Folder_Packages" xml:space="preserve">
+    <value>Packages</value>
+  </data>
+  <data name="Folder_Types" xml:space="preserve">
+    <value>Types</value>
+  </data>
+  <data name="Folder_Synonyms" xml:space="preserve">
+    <value>Synonyms</value>
+  </data>
   <data name="Folder_Triggers" xml:space="preserve">
     <value>Triggers</value>
   </data>
@@ -2743,6 +2755,24 @@ New fingerprint: {2}</value>
   </data>
   <data name="DefinitionTitle_Sequence" xml:space="preserve">
     <value>Sequence: {0}</value>
+  </data>
+  <data name="DefinitionTitle_Package" xml:space="preserve">
+    <value>Package: {0}</value>
+  </data>
+  <data name="DefinitionTitle_PackageBody" xml:space="preserve">
+    <value>Package body: {0}</value>
+  </data>
+  <data name="DefinitionTitle_Type" xml:space="preserve">
+    <value>Type: {0}</value>
+  </data>
+  <data name="DefinitionTitle_TypeBody" xml:space="preserve">
+    <value>Type body: {0}</value>
+  </data>
+  <data name="DefinitionTitle_Synonym" xml:space="preserve">
+    <value>Synonym: {0}</value>
+  </data>
+  <data name="DefinitionTitle_DbLink" xml:space="preserve">
+    <value>Database link: {0}</value>
   </data>
   <data name="DefinitionCommands.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Definition commands</value>
@@ -5405,6 +5435,33 @@ New fingerprint: {2}</value>
   </data>
   <data name="DropSequenceTitle" xml:space="preserve">
     <value>Drop sequence '{0}'</value>
+  </data>
+  <data name="DropFunctionTitle" xml:space="preserve">
+    <value>Drop function '{0}'</value>
+  </data>
+  <data name="DropProcedureTitle" xml:space="preserve">
+    <value>Drop procedure '{0}'</value>
+  </data>
+  <data name="DropTriggerTitle" xml:space="preserve">
+    <value>Drop trigger '{0}'</value>
+  </data>
+  <data name="DropPackageTitle" xml:space="preserve">
+    <value>Drop package '{0}'</value>
+  </data>
+  <data name="DropPackageBodyTitle" xml:space="preserve">
+    <value>Drop package body '{0}'</value>
+  </data>
+  <data name="DropTypeTitle" xml:space="preserve">
+    <value>Drop type '{0}'</value>
+  </data>
+  <data name="DropTypeBodyTitle" xml:space="preserve">
+    <value>Drop type body '{0}'</value>
+  </data>
+  <data name="DropSynonymTitle" xml:space="preserve">
+    <value>Drop synonym '{0}'</value>
+  </data>
+  <data name="DropDbLinkTitle" xml:space="preserve">
+    <value>Drop database link '{0}'</value>
   </data>
   <data name="DropObjectMessage" xml:space="preserve">
     <value>It is removed when you save. This can't be undone.</value>

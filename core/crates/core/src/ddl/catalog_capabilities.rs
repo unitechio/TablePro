@@ -21,6 +21,11 @@ pub struct CatalogCapabilities {
     pub drop_materialized_view: bool,
     pub drop_foreign_table: bool,
     pub drop_sequence: bool,
+    /// Whether a function, procedure, trigger, package, type, synonym
+    /// or database link can be dropped by its qualified name alone, as
+    /// Oracle drops them; an engine that needs a signature to name the
+    /// object (PostgreSQL functions) leaves this off.
+    pub drop_definition_objects: bool,
     /// Whether a view, foreign table or sequence can be dropped with the
     /// objects that depend on it.
     pub drop_object_cascade: bool,
@@ -54,6 +59,15 @@ impl CatalogCapabilities {
             DroppableObject::MaterializedView => self.drop_materialized_view,
             DroppableObject::ForeignTable => self.drop_foreign_table,
             DroppableObject::Sequence => self.drop_sequence,
+            DroppableObject::Function
+            | DroppableObject::Procedure
+            | DroppableObject::Trigger
+            | DroppableObject::Package
+            | DroppableObject::PackageBody
+            | DroppableObject::Type
+            | DroppableObject::TypeBody
+            | DroppableObject::Synonym
+            | DroppableObject::DbLink => self.drop_definition_objects,
         }
     }
 }

@@ -71,6 +71,12 @@ public enum ObjectKind
     Function,
     Procedure,
     Trigger,
+    Package,
+    PackageBody,
+    Type,
+    TypeBody,
+    Synonym,
+    DbLink,
     Dictionary,
     Key,
 
@@ -78,7 +84,7 @@ public enum ObjectKind
     Other,
 }
 
-// ParentTable: the table a trigger fires on.
+// ParentTable: the object it belongs to, a trigger's table or a package member's package.
 public sealed record ObjectEntry(string? Schema, string Name, ObjectKind Kind, string? ParentTable);
 
 public abstract record ObjectScope

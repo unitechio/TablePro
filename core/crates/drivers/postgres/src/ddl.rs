@@ -231,6 +231,9 @@ impl DdlDialect for PgDialect {
             drop_materialized_view: true,
             drop_foreign_table: true,
             drop_sequence: true,
+            // A function drops by signature and a trigger by its table,
+            // so neither is named by the object alone.
+            drop_definition_objects: false,
             drop_object_cascade: true,
             create_schema: true,
             drop_schema: true,
@@ -1785,19 +1788,24 @@ mod tests {
     }
 
     #[test]
-    fn every_object_kind_drops_by_its_own_keyword_with_cascade() {
+    fn every_relation_kind_drops_by_its_own_keyword_with_cascade() {
         let name = TableRef::new(Some("public".to_owned()), "recent");
         let cascade = DropTableOptions {
             if_exists: false,
             cascade: true,
         };
 
-        let planned = tablepro_core::ddl::DroppableObject::ALL.map(|object| {
-            tablepro_core::ddl::plan_drop_object(&dialect(), object, &name, cascade)
-                .expect("a plan")
-                .sql()
-                .concat()
-        });
+        // A function or trigger is named by its signature or table
+        // here, not by its name alone, so those drops stay unoffered.
+        let planned = tablepro_core::ddl::DroppableObject::ALL[..4]
+            .iter()
+            .map(|object| {
+                tablepro_core::ddl::plan_drop_object(&dialect(), *object, &name, cascade)
+                    .expect("a plan")
+                    .sql()
+                    .concat()
+            })
+            .collect::<Vec<_>>();
 
         assert_eq!(
             planned,

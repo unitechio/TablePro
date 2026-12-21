@@ -39017,6 +39017,7 @@ internal record CatalogAbilities (
     bool DropMaterializedView, 
     bool DropForeignTable, 
     bool DropSequence, 
+    bool DropDefinitionObjects, 
     bool DropObjectCascade, 
     bool CreateSchema, 
     bool DropSchema, 
@@ -39047,6 +39048,7 @@ class FfiConverterTypeCatalogAbilities: FfiConverterRustBuffer<CatalogAbilities>
             DropMaterializedView: FfiConverterBoolean.INSTANCE.Read(stream),
             DropForeignTable: FfiConverterBoolean.INSTANCE.Read(stream),
             DropSequence: FfiConverterBoolean.INSTANCE.Read(stream),
+            DropDefinitionObjects: FfiConverterBoolean.INSTANCE.Read(stream),
             DropObjectCascade: FfiConverterBoolean.INSTANCE.Read(stream),
             CreateSchema: FfiConverterBoolean.INSTANCE.Read(stream),
             DropSchema: FfiConverterBoolean.INSTANCE.Read(stream),
@@ -39074,6 +39076,7 @@ class FfiConverterTypeCatalogAbilities: FfiConverterRustBuffer<CatalogAbilities>
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.DropMaterializedView)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.DropForeignTable)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.DropSequence)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.DropDefinitionObjects)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.DropObjectCascade)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.CreateSchema)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.DropSchema)
@@ -39099,6 +39102,7 @@ class FfiConverterTypeCatalogAbilities: FfiConverterRustBuffer<CatalogAbilities>
             FfiConverterBoolean.INSTANCE.Write(value.DropMaterializedView, stream);
             FfiConverterBoolean.INSTANCE.Write(value.DropForeignTable, stream);
             FfiConverterBoolean.INSTANCE.Write(value.DropSequence, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.DropDefinitionObjects, stream);
             FfiConverterBoolean.INSTANCE.Write(value.DropObjectCascade, stream);
             FfiConverterBoolean.INSTANCE.Write(value.CreateSchema, stream);
             FfiConverterBoolean.INSTANCE.Write(value.DropSchema, stream);
@@ -45441,14 +45445,14 @@ class FfiConverterTypeNewIdentityPlanInfo: FfiConverterRustBuffer<NewIdentityPla
 
 
 /// <param name="ParentTable">
-/// The table a trigger fires on.
+/// The object it belongs to: a trigger's table, a package member's package.
 /// </param>
 internal record ObjectEntry (
     string? Schema, 
     string Name, 
     ObjectKindTag Kind, 
     /// <summary>
-    /// The table a trigger fires on.
+    /// The object it belongs to: a trigger's table, a package member's package.
     /// </summary>
     string? ParentTable
 ) {
@@ -55537,7 +55541,16 @@ internal enum DroppableObjectTag: int {
     View,
     MaterializedView,
     ForeignTable,
-    Sequence
+    Sequence,
+    Function,
+    Procedure,
+    Trigger,
+    Package,
+    PackageBody,
+    Type,
+    TypeBody,
+    Synonym,
+    DbLink
 }
 
 class FfiConverterTypeDroppableObjectTag: FfiConverterRustBuffer<DroppableObjectTag> {
@@ -55550,6 +55563,15 @@ class FfiConverterTypeDroppableObjectTag: FfiConverterRustBuffer<DroppableObject
             case 2: return DroppableObjectTag.MaterializedView;
             case 3: return DroppableObjectTag.ForeignTable;
             case 4: return DroppableObjectTag.Sequence;
+            case 5: return DroppableObjectTag.Function;
+            case 6: return DroppableObjectTag.Procedure;
+            case 7: return DroppableObjectTag.Trigger;
+            case 8: return DroppableObjectTag.Package;
+            case 9: return DroppableObjectTag.PackageBody;
+            case 10: return DroppableObjectTag.Type;
+            case 11: return DroppableObjectTag.TypeBody;
+            case 12: return DroppableObjectTag.Synonym;
+            case 13: return DroppableObjectTag.DbLink;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeDroppableObjectTag.Read()", value));
         }
     }
@@ -55564,6 +55586,15 @@ class FfiConverterTypeDroppableObjectTag: FfiConverterRustBuffer<DroppableObject
             case DroppableObjectTag.MaterializedView: stream.WriteInt(2); break;
             case DroppableObjectTag.ForeignTable: stream.WriteInt(3); break;
             case DroppableObjectTag.Sequence: stream.WriteInt(4); break;
+            case DroppableObjectTag.Function: stream.WriteInt(5); break;
+            case DroppableObjectTag.Procedure: stream.WriteInt(6); break;
+            case DroppableObjectTag.Trigger: stream.WriteInt(7); break;
+            case DroppableObjectTag.Package: stream.WriteInt(8); break;
+            case DroppableObjectTag.PackageBody: stream.WriteInt(9); break;
+            case DroppableObjectTag.Type: stream.WriteInt(10); break;
+            case DroppableObjectTag.TypeBody: stream.WriteInt(11); break;
+            case DroppableObjectTag.Synonym: stream.WriteInt(12); break;
+            case DroppableObjectTag.DbLink: stream.WriteInt(13); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeDroppableObjectTag.Write()", value));
         }
     }
@@ -59756,6 +59787,12 @@ internal enum ObjectKindTag: int {
     Function,
     Procedure,
     Trigger,
+    Package,
+    PackageBody,
+    Type,
+    TypeBody,
+    Synonym,
+    DbLink,
     Dictionary,
     Key,
     /// <summary>
@@ -59779,9 +59816,15 @@ class FfiConverterTypeObjectKindTag: FfiConverterRustBuffer<ObjectKindTag> {
             case 7: return ObjectKindTag.Function;
             case 8: return ObjectKindTag.Procedure;
             case 9: return ObjectKindTag.Trigger;
-            case 10: return ObjectKindTag.Dictionary;
-            case 11: return ObjectKindTag.Key;
-            case 12: return ObjectKindTag.Other;
+            case 10: return ObjectKindTag.Package;
+            case 11: return ObjectKindTag.PackageBody;
+            case 12: return ObjectKindTag.Type;
+            case 13: return ObjectKindTag.TypeBody;
+            case 14: return ObjectKindTag.Synonym;
+            case 15: return ObjectKindTag.DbLink;
+            case 16: return ObjectKindTag.Dictionary;
+            case 17: return ObjectKindTag.Key;
+            case 18: return ObjectKindTag.Other;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeObjectKindTag.Read()", value));
         }
     }
@@ -59801,9 +59844,15 @@ class FfiConverterTypeObjectKindTag: FfiConverterRustBuffer<ObjectKindTag> {
             case ObjectKindTag.Function: stream.WriteInt(7); break;
             case ObjectKindTag.Procedure: stream.WriteInt(8); break;
             case ObjectKindTag.Trigger: stream.WriteInt(9); break;
-            case ObjectKindTag.Dictionary: stream.WriteInt(10); break;
-            case ObjectKindTag.Key: stream.WriteInt(11); break;
-            case ObjectKindTag.Other: stream.WriteInt(12); break;
+            case ObjectKindTag.Package: stream.WriteInt(10); break;
+            case ObjectKindTag.PackageBody: stream.WriteInt(11); break;
+            case ObjectKindTag.Type: stream.WriteInt(12); break;
+            case ObjectKindTag.TypeBody: stream.WriteInt(13); break;
+            case ObjectKindTag.Synonym: stream.WriteInt(14); break;
+            case ObjectKindTag.DbLink: stream.WriteInt(15); break;
+            case ObjectKindTag.Dictionary: stream.WriteInt(16); break;
+            case ObjectKindTag.Key: stream.WriteInt(17); break;
+            case ObjectKindTag.Other: stream.WriteInt(18); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeObjectKindTag.Write()", value));
         }
     }

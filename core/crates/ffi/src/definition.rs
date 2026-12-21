@@ -36,6 +36,12 @@ impl TryFrom<ObjectEntry> for ObjectInfo {
             ObjectKindTag::Function => ObjectKind::Function,
             ObjectKindTag::Procedure => ObjectKind::Procedure,
             ObjectKindTag::Trigger => ObjectKind::Trigger,
+            ObjectKindTag::Package => ObjectKind::Package,
+            ObjectKindTag::PackageBody => ObjectKind::PackageBody,
+            ObjectKindTag::Type => ObjectKind::Type,
+            ObjectKindTag::TypeBody => ObjectKind::TypeBody,
+            ObjectKindTag::Synonym => ObjectKind::Synonym,
+            ObjectKindTag::DbLink => ObjectKind::DbLink,
             ObjectKindTag::Dictionary => ObjectKind::Dictionary,
             ObjectKindTag::Key | ObjectKindTag::Other => {
                 return Err(CoreError::failed(
@@ -73,6 +79,22 @@ mod tests {
         let info = ObjectInfo::try_from(entry(ObjectKindTag::Trigger)).unwrap();
 
         assert_eq!(info, ObjectInfo::trigger(Some("public".to_owned()), "audit", "orders"));
+    }
+
+    #[test]
+    fn a_package_member_keeps_its_package_on_the_way_in() {
+        let info = ObjectInfo::try_from(entry(ObjectKindTag::Function)).unwrap();
+        assert_eq!(info.parent_table.as_deref(), Some("orders"));
+        for kind in [
+            ObjectKindTag::Package,
+            ObjectKindTag::PackageBody,
+            ObjectKindTag::Type,
+            ObjectKindTag::TypeBody,
+            ObjectKindTag::Synonym,
+            ObjectKindTag::DbLink,
+        ] {
+            assert!(ObjectInfo::try_from(entry(kind)).is_ok(), "{kind:?}");
+        }
     }
 
     #[test]

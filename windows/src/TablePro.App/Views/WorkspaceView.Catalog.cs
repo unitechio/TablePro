@@ -31,9 +31,10 @@ public sealed partial class WorkspaceView
 
     public bool CanTruncate(ObjectEntry entry) => IsTable(entry) && Abilities.TruncateTable;
 
-    public bool CanDrop(ObjectEntry entry) => IsTable(entry)
+    // A package member has no drop of its own; the package drops whole.
+    public bool CanDrop(ObjectEntry entry) => !ObjectFolders.IsPackageMember(entry) && (IsTable(entry)
         ? Abilities.DropTable
-        : DroppableObjects.Of(entry.Kind) is { } droppable && Abilities.Drops(droppable);
+        : DroppableObjects.Of(entry.Kind) is { } droppable && Abilities.Drops(droppable));
 
     public async Task NewSchemaAsync()
     {

@@ -299,17 +299,24 @@ impl DdlDialect for OracleDialect {
             return Err(BuildDdlError::Unsupported(object.operation()));
         }
         let if_exists = if options.if_exists { "IF EXISTS " } else { "" };
-        // Only a view takes CASCADE CONSTRAINTS; a sequence or a
-        // materialized view has no dependent constraints to drop.
-        let cascade = if options.cascade && object == DroppableObject::View {
-            " CASCADE CONSTRAINTS"
-        } else {
-            ""
+        // Only a view takes CASCADE CONSTRAINTS and only a type FORCE;
+        // the rest have no dependent clause to drop with.
+        let cascade = match (options.cascade, object) {
+            (true, DroppableObject::View) => " CASCADE CONSTRAINTS",
+            (true, DroppableObject::Type) => " FORCE",
+            _ => "",
+        };
+        // A public synonym or link is dropped as PUBLIC, and a private
+        // link by its bare name: Oracle qualifies neither with a schema.
+        let public = name.schema.as_deref() == Some("PUBLIC");
+        let (keyword, qualified) = match (object, public) {
+            (DroppableObject::Synonym, true) => ("PUBLIC SYNONYM", quote(&name.name)),
+            (DroppableObject::DbLink, true) => ("PUBLIC DATABASE LINK", quote(&name.name)),
+            (DroppableObject::DbLink, false) => ("DATABASE LINK", quote(&name.name)),
+            _ => (object.keyword(), self.qualify(name)),
         };
         Ok(DdlPlan::from_sql([format!(
-            "DROP {} {if_exists}{}{cascade}",
-            object.keyword(),
-            self.qualify(name)
+            "DROP {keyword} {if_exists}{qualified}{cascade}"
         )]))
     }
 
@@ -341,6 +348,9 @@ impl DdlDialect for OracleDialect {
             drop_view: true,
             drop_materialized_view: true,
             drop_sequence: true,
+            // Each drops by its qualified name alone; a public synonym
+            // or link and a type's dependents are worded in the plan.
+            drop_definition_objects: true,
             drop_object_cascade: true,
             // A schema is a user, made with a password and quotas the
             // dialog does not collect; a database is not made from here.
@@ -533,6 +543,62 @@ mod tests {
                 )
                 .is_err(),
             "IF EXISTS before 23c"
+        );
+    }
+
+    #[test]
+    fn definition_objects_drop_by_name_with_public_and_force_wording() {
+        let plain = DropTableOptions {
+            if_exists: false,
+            cascade: false,
+        };
+        let cascade = DropTableOptions {
+            if_exists: false,
+            cascade: true,
+        };
+        let crm = |name: &str| TableRef::new(Some("CRM".to_owned()), name);
+        let sql = |object, name: &TableRef, options| {
+            dialect()
+                .plan_drop_object(object, name, options)
+                .unwrap()
+                .sql()
+                .concat()
+        };
+        assert_eq!(
+            sql(DroppableObject::Package, &crm("BILLING"), plain),
+            "DROP PACKAGE \"CRM\".\"BILLING\""
+        );
+        assert_eq!(
+            sql(DroppableObject::PackageBody, &crm("BILLING"), plain),
+            "DROP PACKAGE BODY \"CRM\".\"BILLING\""
+        );
+        assert_eq!(
+            sql(DroppableObject::Type, &crm("EMP_T"), cascade),
+            "DROP TYPE \"CRM\".\"EMP_T\" FORCE"
+        );
+        assert_eq!(
+            sql(
+                DroppableObject::Synonym,
+                &TableRef::new(Some("PUBLIC".to_owned()), "EMP"),
+                plain
+            ),
+            "DROP PUBLIC SYNONYM \"EMP\""
+        );
+        assert_eq!(
+            sql(DroppableObject::DbLink, &crm("REMOTE"), plain),
+            "DROP DATABASE LINK \"REMOTE\""
+        );
+        assert_eq!(
+            sql(
+                DroppableObject::DbLink,
+                &TableRef::new(Some("PUBLIC".to_owned()), "REMOTE"),
+                plain
+            ),
+            "DROP PUBLIC DATABASE LINK \"REMOTE\""
+        );
+        assert_eq!(
+            sql(DroppableObject::Trigger, &crm("AUDIT_TRG"), plain),
+            "DROP TRIGGER \"CRM\".\"AUDIT_TRG\""
         );
     }
 

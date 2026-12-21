@@ -96,6 +96,12 @@ fn title(object: &ObjectInfo) -> String {
         (ObjectKind::Function, _) => crate::i18n::gettext_f("Function “{name}”", &[("name", name)]),
         (ObjectKind::Procedure, _) => crate::i18n::gettext_f("Procedure “{name}”", &[("name", name)]),
         (ObjectKind::Sequence, _) => crate::i18n::gettext_f("Sequence “{name}”", &[("name", name)]),
+        (ObjectKind::Package, _) => crate::i18n::gettext_f("Package “{name}”", &[("name", name)]),
+        (ObjectKind::PackageBody, _) => crate::i18n::gettext_f("Package body “{name}”", &[("name", name)]),
+        (ObjectKind::Type, _) => crate::i18n::gettext_f("Type “{name}”", &[("name", name)]),
+        (ObjectKind::TypeBody, _) => crate::i18n::gettext_f("Type body “{name}”", &[("name", name)]),
+        (ObjectKind::Synonym, _) => crate::i18n::gettext_f("Synonym “{name}”", &[("name", name)]),
+        (ObjectKind::DbLink, _) => crate::i18n::gettext_f("Database link “{name}”", &[("name", name)]),
         _ => crate::i18n::gettext_f("Definition of “{name}”", &[("name", name)]),
     }
 }

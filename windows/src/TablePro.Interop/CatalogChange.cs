@@ -14,6 +14,7 @@ public sealed record CatalogAbilities(
     bool DropMaterializedView,
     bool DropForeignTable,
     bool DropSequence,
+    bool DropDefinitionObjects,
     bool DropObjectCascade,
     bool CreateSchema,
     bool DropSchema,
@@ -29,7 +30,7 @@ public sealed record CatalogAbilities(
 {
     public static CatalogAbilities None { get; } = new(
         false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false,
-        false, false, DatabaseFields.None, false, false, false);
+        false, false, false, DatabaseFields.None, false, false, false);
 
     public bool Drops(DroppableObject droppable) => droppable switch
     {
@@ -37,6 +38,10 @@ public sealed record CatalogAbilities(
         DroppableObject.MaterializedView => DropMaterializedView,
         DroppableObject.ForeignTable => DropForeignTable,
         DroppableObject.Sequence => DropSequence,
+        DroppableObject.Function or DroppableObject.Procedure or DroppableObject.Trigger
+            or DroppableObject.Package or DroppableObject.PackageBody or DroppableObject.Type
+            or DroppableObject.TypeBody or DroppableObject.Synonym or DroppableObject.DbLink =>
+            DropDefinitionObjects,
         _ => false,
     };
 }
@@ -48,6 +53,15 @@ public enum DroppableObject
     MaterializedView,
     ForeignTable,
     Sequence,
+    Function,
+    Procedure,
+    Trigger,
+    Package,
+    PackageBody,
+    Type,
+    TypeBody,
+    Synonym,
+    DbLink,
 }
 
 public static class DroppableObjects
@@ -58,6 +72,15 @@ public static class DroppableObjects
         ObjectKind.MaterializedView => DroppableObject.MaterializedView,
         ObjectKind.ForeignTable => DroppableObject.ForeignTable,
         ObjectKind.Sequence => DroppableObject.Sequence,
+        ObjectKind.Function => DroppableObject.Function,
+        ObjectKind.Procedure => DroppableObject.Procedure,
+        ObjectKind.Trigger => DroppableObject.Trigger,
+        ObjectKind.Package => DroppableObject.Package,
+        ObjectKind.PackageBody => DroppableObject.PackageBody,
+        ObjectKind.Type => DroppableObject.Type,
+        ObjectKind.TypeBody => DroppableObject.TypeBody,
+        ObjectKind.Synonym => DroppableObject.Synonym,
+        ObjectKind.DbLink => DroppableObject.DbLink,
         _ => null,
     };
 }
@@ -288,6 +311,7 @@ internal static class Catalog
             abilities.DropMaterializedView,
             abilities.DropForeignTable,
             abilities.DropSequence,
+            abilities.DropDefinitionObjects,
             abilities.DropObjectCascade,
             abilities.CreateSchema,
             abilities.DropSchema,
@@ -346,6 +370,15 @@ internal static class Catalog
         DroppableObject.MaterializedView => Native.DroppableObjectTag.MaterializedView,
         DroppableObject.ForeignTable => Native.DroppableObjectTag.ForeignTable,
         DroppableObject.Sequence => Native.DroppableObjectTag.Sequence,
+        DroppableObject.Function => Native.DroppableObjectTag.Function,
+        DroppableObject.Procedure => Native.DroppableObjectTag.Procedure,
+        DroppableObject.Trigger => Native.DroppableObjectTag.Trigger,
+        DroppableObject.Package => Native.DroppableObjectTag.Package,
+        DroppableObject.PackageBody => Native.DroppableObjectTag.PackageBody,
+        DroppableObject.Type => Native.DroppableObjectTag.Type,
+        DroppableObject.TypeBody => Native.DroppableObjectTag.TypeBody,
+        DroppableObject.Synonym => Native.DroppableObjectTag.Synonym,
+        DroppableObject.DbLink => Native.DroppableObjectTag.DbLink,
         _ => throw new ArgumentOutOfRangeException(nameof(droppable), droppable, "An object the core does not drop."),
     };
 

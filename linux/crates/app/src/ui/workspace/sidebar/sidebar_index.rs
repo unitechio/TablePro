@@ -318,19 +318,27 @@ pub(crate) enum ObjectGroup {
     Views,
     MaterializedViews,
     ForeignTables,
+    DbLinks,
     Sequences,
     Procedures,
     Functions,
+    Packages,
+    Types,
+    Synonyms,
     Triggers,
 }
 
-const GROUPS: [ObjectGroup; 7] = [
+const GROUPS: [ObjectGroup; 11] = [
     ObjectGroup::Views,
     ObjectGroup::MaterializedViews,
     ObjectGroup::ForeignTables,
+    ObjectGroup::DbLinks,
     ObjectGroup::Sequences,
     ObjectGroup::Procedures,
     ObjectGroup::Functions,
+    ObjectGroup::Packages,
+    ObjectGroup::Types,
+    ObjectGroup::Synonyms,
     ObjectGroup::Triggers,
 ];
 
@@ -340,9 +348,13 @@ impl ObjectGroup {
             ObjectKind::View => Some(Self::Views),
             ObjectKind::MaterializedView => Some(Self::MaterializedViews),
             ObjectKind::ForeignTable => Some(Self::ForeignTables),
+            ObjectKind::DbLink => Some(Self::DbLinks),
             ObjectKind::Sequence => Some(Self::Sequences),
             ObjectKind::Procedure => Some(Self::Procedures),
             ObjectKind::Function => Some(Self::Functions),
+            ObjectKind::Package | ObjectKind::PackageBody => Some(Self::Packages),
+            ObjectKind::Type | ObjectKind::TypeBody => Some(Self::Types),
+            ObjectKind::Synonym => Some(Self::Synonyms),
             ObjectKind::Trigger => Some(Self::Triggers),
             // A kind the core adds later stays with the tables until it has a group.
             _ => None,
@@ -355,9 +367,13 @@ impl ObjectGroup {
             Self::Views => pgettext("sidebar group", "Views"),
             Self::MaterializedViews => pgettext("sidebar group", "Materialized Views"),
             Self::ForeignTables => pgettext("sidebar group", "Foreign Tables"),
+            Self::DbLinks => pgettext("sidebar group", "Database Links"),
             Self::Sequences => pgettext("sidebar group", "Sequences"),
             Self::Procedures => pgettext("sidebar group", "Procedures"),
             Self::Functions => pgettext("sidebar group", "Functions"),
+            Self::Packages => pgettext("sidebar group", "Packages"),
+            Self::Types => pgettext("sidebar group", "Types"),
+            Self::Synonyms => pgettext("sidebar group", "Synonyms"),
             Self::Triggers => pgettext("sidebar group", "Triggers"),
         }
     }

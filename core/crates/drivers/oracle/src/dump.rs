@@ -17,7 +17,7 @@ use crate::dialect::quote;
 
 const OBJECTS_SQL: &str = "SELECT OBJECT_NAME, OBJECT_TYPE FROM ALL_OBJECTS \
     WHERE OWNER = :1 AND OBJECT_TYPE IN ('SEQUENCE', 'TYPE', 'TYPE BODY', 'PACKAGE', 'PACKAGE BODY', \
-    'SYNONYM', 'TABLE', 'VIEW', 'MATERIALIZED VIEW', 'FUNCTION', 'PROCEDURE', 'TRIGGER') \
+    'SYNONYM', 'DATABASE LINK', 'TABLE', 'VIEW', 'MATERIALIZED VIEW', 'FUNCTION', 'PROCEDURE', 'TRIGGER') \
     AND OBJECT_NAME NOT LIKE 'BIN$%' AND OBJECT_NAME NOT LIKE 'ISEQ$$%' \
     AND NOT (OBJECT_TYPE = 'TABLE' AND EXISTS (SELECT 1 FROM ALL_OBJECTS mv \
     WHERE mv.OWNER = ALL_OBJECTS.OWNER AND mv.OBJECT_NAME = ALL_OBJECTS.OBJECT_NAME \
@@ -151,6 +151,7 @@ fn placement(object_type: &str) -> Option<(DumpObjectKind, DumpSection, bool)> {
         "TYPE" => (DumpObjectKind::Type, DumpSection::BeforeData, true),
         "PACKAGE" => (DumpObjectKind::Procedure, DumpSection::BeforeData, true),
         "SYNONYM" => (DumpObjectKind::View, DumpSection::BeforeData, false),
+        "DATABASE LINK" => (DumpObjectKind::View, DumpSection::BeforeData, false),
         "TABLE" => (DumpObjectKind::Table, DumpSection::BeforeData, false),
         "VIEW" => (DumpObjectKind::View, DumpSection::Programs, false),
         "MATERIALIZED VIEW" => (DumpObjectKind::MaterializedView, DumpSection::Programs, false),
@@ -170,7 +171,12 @@ async fn get_ddl(
     schema: &str,
     options: &CallOptions,
 ) -> Option<String> {
-    let metadata_type = object_type.replace(' ', "_");
+    // DBMS_METADATA names a database link DB_LINK, not DATABASE_LINK.
+    let metadata_type = if object_type == "DATABASE LINK" {
+        "DB_LINK".to_owned()
+    } else {
+        object_type.replace(' ', "_")
+    };
     let rows = connection
         .query_rows(
             catalog::GET_DDL_SQL,

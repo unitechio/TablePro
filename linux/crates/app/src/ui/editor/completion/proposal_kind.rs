@@ -26,12 +26,16 @@ impl ProposalKind {
     /// after this list.
     pub fn for_object(kind: ObjectKind) -> Option<Self> {
         match kind {
-            ObjectKind::Table | ObjectKind::PartitionedTable | ObjectKind::ForeignTable | ObjectKind::Dictionary => {
-                Some(Self::Table)
-            }
+            ObjectKind::Table
+            | ObjectKind::PartitionedTable
+            | ObjectKind::ForeignTable
+            | ObjectKind::Dictionary
+            | ObjectKind::Synonym => Some(Self::Table),
             ObjectKind::View => Some(Self::View),
             ObjectKind::MaterializedView => Some(Self::MaterializedView),
-            ObjectKind::Function | ObjectKind::Procedure => Some(Self::Function),
+            ObjectKind::Function | ObjectKind::Procedure | ObjectKind::Package | ObjectKind::Type => {
+                Some(Self::Function)
+            }
             _ => None,
         }
     }

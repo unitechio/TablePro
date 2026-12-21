@@ -38,6 +38,9 @@ pub struct CatalogAbilities {
     pub drop_materialized_view: bool,
     pub drop_foreign_table: bool,
     pub drop_sequence: bool,
+    // A function, procedure, trigger, package, type, synonym or
+    // database link drops by its qualified name alone.
+    pub drop_definition_objects: bool,
     // A view, foreign table or sequence can be dropped with what depends on it.
     pub drop_object_cascade: bool,
     pub create_schema: bool,
@@ -132,6 +135,15 @@ pub enum DroppableObjectTag {
     MaterializedView,
     ForeignTable,
     Sequence,
+    Function,
+    Procedure,
+    Trigger,
+    Package,
+    PackageBody,
+    Type,
+    TypeBody,
+    Synonym,
+    DbLink,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
@@ -518,7 +530,17 @@ impl CatalogOperation {
             } => Some(1),
             Self::DropTable { .. } => Some(2),
             Self::DropObject {
-                object: DroppableObjectTag::Sequence,
+                object:
+                    DroppableObjectTag::Sequence
+                    | DroppableObjectTag::Function
+                    | DroppableObjectTag::Procedure
+                    | DroppableObjectTag::Trigger
+                    | DroppableObjectTag::Package
+                    | DroppableObjectTag::PackageBody
+                    | DroppableObjectTag::Type
+                    | DroppableObjectTag::TypeBody
+                    | DroppableObjectTag::Synonym
+                    | DroppableObjectTag::DbLink,
                 ..
             } => Some(3),
             Self::CreateSchema { .. }
@@ -536,6 +558,15 @@ impl From<DroppableObjectTag> for DroppableObject {
             DroppableObjectTag::MaterializedView => Self::MaterializedView,
             DroppableObjectTag::ForeignTable => Self::ForeignTable,
             DroppableObjectTag::Sequence => Self::Sequence,
+            DroppableObjectTag::Function => Self::Function,
+            DroppableObjectTag::Procedure => Self::Procedure,
+            DroppableObjectTag::Trigger => Self::Trigger,
+            DroppableObjectTag::Package => Self::Package,
+            DroppableObjectTag::PackageBody => Self::PackageBody,
+            DroppableObjectTag::Type => Self::Type,
+            DroppableObjectTag::TypeBody => Self::TypeBody,
+            DroppableObjectTag::Synonym => Self::Synonym,
+            DroppableObjectTag::DbLink => Self::DbLink,
         }
     }
 }
@@ -606,6 +637,7 @@ fn abilities(dialect: &dyn SqlDialect) -> CatalogAbilities {
         drop_materialized_view: catalog.drop_materialized_view,
         drop_foreign_table: catalog.drop_foreign_table,
         drop_sequence: catalog.drop_sequence,
+        drop_definition_objects: catalog.drop_definition_objects,
         drop_object_cascade: catalog.drop_object_cascade,
         create_schema: catalog.create_schema,
         drop_schema: catalog.drop_schema,
