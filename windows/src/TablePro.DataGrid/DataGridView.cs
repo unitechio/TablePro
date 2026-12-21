@@ -1095,7 +1095,7 @@ public sealed partial class DataGridView : UserControl, IGridWindow
             return;
         }
         _redrawQueued = true;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Normal, () =>
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, () =>
         {
             _redrawQueued = false;
             InvalidateRows();
