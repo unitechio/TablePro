@@ -829,7 +829,7 @@ public sealed partial class QueryTabView
             return;
         }
 
-        _editQueued = DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        _editQueued = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             _editQueued = false;
             if (!_closed)

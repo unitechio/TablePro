@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using TablePro.App.Model;
+using TablePro.App.Services;
 
 namespace TablePro.App.Views;
 
