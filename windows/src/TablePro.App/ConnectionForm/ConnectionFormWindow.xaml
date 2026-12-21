@@ -393,14 +393,26 @@
                         Visibility="Collapsed" />
                     <HyperlinkButton x:Name="TlsRemedyButton" AutomationProperties.AutomationId="TlsRemedyButton" Visibility="Collapsed" Click="OnTlsRemedy" />
                 </StackPanel>
-                <Button
-                    x:Uid="CopyStatusButton"
-                    x:Name="CopyStatusButton"
-                    Grid.Column="1"
-                    VerticalAlignment="Top"
-                    AutomationProperties.AutomationId="CopyStatusButton"
-                    Click="OnCopyStatus"
-                    Visibility="Collapsed" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                    <Button
+                        x:Uid="SearchErrorButton"
+                        x:Name="SearchErrorButton"
+                        AutomationProperties.AutomationId="SearchErrorButton"
+                        Click="OnSearchError"
+                        Visibility="Collapsed" />
+                    <Button
+                        x:Uid="TroubleshootingButton"
+                        x:Name="TroubleshootingButton"
+                        AutomationProperties.AutomationId="TroubleshootingButton"
+                        Click="OnTroubleshooting"
+                        Visibility="Collapsed" />
+                    <Button
+                        x:Uid="CopyStatusButton"
+                        x:Name="CopyStatusButton"
+                        AutomationProperties.AutomationId="CopyStatusButton"
+                        Click="OnCopyStatus"
+                        Visibility="Collapsed" />
+                </StackPanel>
             </Grid>
             <Grid Grid.Row="1" ColumnSpacing="8">
                 <Grid.ColumnDefinitions>

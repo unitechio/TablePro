@@ -29,6 +29,9 @@ pub(crate) struct OracleEditorSession {
     _relay: Option<Arc<Relay>>,
     status: Arc<EditorSessionStatus>,
     read_only: bool,
+    // The spec's transaction control: auto commits after each write
+    // statement, manual leaves the transaction to Commit/Roll back.
+    auto_commit: bool,
     statement_timeout: Option<Duration>,
     current_schema: Mutex<String>,
     transaction: Arc<AtomicU8>,
@@ -39,6 +42,7 @@ impl OracleEditorSession {
         client: OracleClient,
         relay: Option<Arc<Relay>>,
         read_only: bool,
+        auto_commit: bool,
         statement_timeout: Option<Duration>,
         current_schema: String,
     ) -> Self {
@@ -48,6 +52,7 @@ impl OracleEditorSession {
             _relay: relay,
             status: Arc::new(EditorSessionStatus::new()),
             read_only,
+            auto_commit,
             statement_timeout,
             current_schema: Mutex::new(current_schema),
             transaction: Arc::new(AtomicU8::new(TXN_IDLE)),
@@ -91,14 +96,16 @@ impl EditorSession for OracleEditorSession {
         let client = self.client.clone();
         let status = self.status.clone();
         let transaction = self.transaction.clone();
+        let auto_commit = self.auto_commit;
         let timeout = effective_timeout(self.statement_timeout, options.deadline);
         let running = tokio::spawn(async move {
             let started = Instant::now();
             let mut sink = sink;
             let text = strip_terminator(sql.as_str());
-            let result = client
-                .lock()
-                .await
+            // The lock is held across the auto-commit so no other call
+            // on this session can slip between the write and its commit.
+            let mut session = client.lock().await;
+            let mut result = session
                 .execute(
                     &text,
                     None,
@@ -107,9 +114,23 @@ impl EditorSession for OracleEditorSession {
                     &options.cancel,
                 )
                 .await;
+            if auto_commit && result.is_ok() && commits_after(&text) {
+                result = match session
+                    .execute("COMMIT", None, 0, timeout, &options.cancel)
+                    .await
+                {
+                    Ok(_) => result,
+                    Err(error) => Err(error),
+                };
+            }
+            drop(session);
             let end = match result {
                 Ok(envelope) => {
-                    note_transaction(&transaction, &text, true);
+                    if auto_commit && commits_after(&text) {
+                        transaction.store(TXN_IDLE, Ordering::SeqCst);
+                    } else {
+                        note_transaction(&transaction, &text, true);
+                    }
                     match send_envelope(envelope, options.row_limit.get(), sink.as_mut()).await {
                         Ok(()) => RunEnd::Completed,
                         Err(DriverError::Cancelled) => RunEnd::Cancelled,
@@ -344,6 +365,16 @@ fn note_transaction(transaction: &AtomicU8, sql: &str, succeeded: bool) {
     }
 }
 
+/// Whether auto transaction control commits after this statement: a
+/// write, or a PL/SQL block that may have written. DDL commits around
+/// itself and a read opens no transaction, so neither needs one.
+fn commits_after(sql: &str) -> bool {
+    matches!(
+        first_verb(sql).as_str(),
+        "INSERT" | "UPDATE" | "DELETE" | "MERGE" | "BEGIN" | "DECLARE" | "CALL" | "EXEC" | "EXECUTE"
+    )
+}
+
 fn first_verb(sql: &str) -> String {
     let mut text = sql.trim_start();
     loop {
@@ -462,5 +493,25 @@ mod tests {
         assert_eq!(state.load(Ordering::SeqCst), TXN_OPEN);
         note_transaction(&state, "ROLLBACK", true);
         assert_eq!(state.load(Ordering::SeqCst), TXN_IDLE);
+    }
+
+    #[test]
+    fn auto_control_commits_after_writes_only() {
+        for write in [
+            "INSERT INTO t VALUES (1)",
+            "-- note\nupdate t set a = 1",
+            "BEGIN DELETE FROM t; END;",
+            "CALL proc()",
+        ] {
+            assert!(commits_after(write), "{write}");
+        }
+        for other in [
+            "SELECT 1 FROM DUAL",
+            "CREATE TABLE x (a NUMBER)",
+            "COMMIT",
+            "EXPLAIN PLAN FOR SELECT 1 FROM DUAL",
+        ] {
+            assert!(!commits_after(other), "{other}");
+        }
     }
 }

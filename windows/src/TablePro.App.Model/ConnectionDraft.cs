@@ -91,7 +91,7 @@ public sealed class ConnectionDraft
 
     public bool OracleReadOnly { get; set; }
 
-    public OracleTransactionControl OracleTransactionControl { get; set; } = OracleTransactionControl.Auto;
+    public OracleTransactionControl OracleTransactionControl { get; set; } = OracleTransactionControl.Manual;
 
     // Seconds as typed, like the timeouts; empty or 0 leaves the option off.
     public string OracleKeepAlive { get; set; } = string.Empty;
@@ -268,7 +268,7 @@ public sealed class ConnectionDraft
         OracleInstantClientDir = spec.InstantClientDir ?? string.Empty;
         OracleHelperPath = spec.HelperPath ?? string.Empty;
         OracleReadOnly = spec.ReadOnly ?? false;
-        OracleTransactionControl = spec.TransactionControl ?? OracleTransactionControl.Auto;
+        OracleTransactionControl = spec.TransactionControl ?? OracleTransactionControl.Manual;
         OracleKeepAlive = spec.KeepAliveSeconds?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
         OracleAutoDisconnect = spec.AutoDisconnectSeconds?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
         OracleTimeZone = spec.TimeZone ?? string.Empty;
@@ -290,8 +290,9 @@ public sealed class ConnectionDraft
         InstantClientDir = Blank(OracleInstantClientDir),
         HelperPath = Blank(OracleHelperPath),
         ReadOnly = OracleReadOnly ? true : null,
-        TransactionControl = OracleTransactionControl == OracleTransactionControl.Manual
-            ? OracleTransactionControl.Manual
+        // Manual is the driver's own default, so only Auto is written.
+        TransactionControl = OracleTransactionControl == OracleTransactionControl.Auto
+            ? OracleTransactionControl.Auto
             : null,
         KeepAliveSeconds = Seconds(OracleKeepAlive),
         AutoDisconnectSeconds = Seconds(OracleAutoDisconnect),

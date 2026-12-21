@@ -94,7 +94,19 @@
                         Style="{StaticResource CaptionTextBlockStyle}" />
                 </StackPanel>
             </CommandBar.Content>
-            <!-- Shown where the server has more than one database; its label and its menu are set in code. -->
+            <AppBarButton x:Uid="RunButton" x:Name="RunButton" AutomationProperties.AutomationId="RunButton" Icon="Play" Click="OnRun" />
+            <AppBarButton x:Uid="StopButton" x:Name="StopButton" AutomationProperties.AutomationId="StopButton" Icon="Stop" IsEnabled="False" Click="OnStop" />
+            <!-- The engine's EXPLAIN variants; hidden where it has none, its menu is set in code. -->
+            <AppBarButton x:Uid="ExplainButton" x:Name="ExplainButton" AutomationProperties.AutomationId="ExplainButton" Click="OnExplain" Visibility="Collapsed">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE9D9;" /></AppBarButton.Icon>
+            </AppBarButton>
+            <!-- The transaction this console holds, as DataGrip's Tx indicator; its label and menu are set in code. -->
+            <AppBarButton x:Uid="TxButton" x:Name="TxButton" AutomationProperties.AutomationId="TxButton" Click="OnTx">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE8AB;" /></AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton x:Uid="CommitToolbarButton" x:Name="CommitToolbarButton" AutomationProperties.AutomationId="CommitToolbarButton" Icon="Accept" Click="OnCommit" Visibility="Collapsed" />
+            <AppBarButton x:Uid="RollbackToolbarButton" x:Name="RollbackToolbarButton" AutomationProperties.AutomationId="RollbackToolbarButton" Icon="Undo" Click="OnRollBack" Visibility="Collapsed" />
+            <!-- Shown where the server has more than one database or schema; its label and its menu are set in code. -->
             <AppBarButton
                 x:Uid="QueryDatabaseButton"
                 x:Name="DatabaseButton"
@@ -103,9 +115,8 @@
                 Visibility="Collapsed">
                 <AppBarButton.Icon><FontIcon Glyph="&#xE1D3;" /></AppBarButton.Icon>
             </AppBarButton>
-            <AppBarButton x:Uid="RunButton" x:Name="RunButton" AutomationProperties.AutomationId="RunButton" Icon="Play" Click="OnRun" />
-            <AppBarButton x:Uid="StopButton" x:Name="StopButton" AutomationProperties.AutomationId="StopButton" Icon="Stop" IsEnabled="False" Click="OnStop" />
             <AppBarButton x:Uid="ExportTableButton" x:Name="ExportButton" AutomationProperties.AutomationId="ResultExportButton" Icon="Download" Click="OnExport" />
+            <AppBarButton x:Uid="NewConsoleButton" x:Name="NewConsoleButton" AutomationProperties.AutomationId="NewConsoleButton" Icon="Add" Click="OnNewConsole" />
             <!-- Shown while the result's rows edit, as a table tab's; Ctrl+S in the grid saves them. -->
             <AppBarSeparator x:Name="EditSeparator" Visibility="Collapsed" />
             <AppBarButton x:Uid="AddRowButton" x:Name="AddRowButton" AutomationProperties.AutomationId="ResultAddRowButton" Icon="Add" IsEnabled="False" Click="OnAddRow" Visibility="Collapsed" />

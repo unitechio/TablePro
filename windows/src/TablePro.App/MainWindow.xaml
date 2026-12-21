@@ -46,6 +46,11 @@
                 <MenuFlyoutItem x:Uid="MenuNewConnection" x:Name="MenuNewConnection" Click="OnNewConnection">
                     <MenuFlyoutItem.Icon><SymbolIcon Symbol="Add" /></MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
+                <MenuFlyoutSubItem x:Uid="MenuNew" x:Name="MenuNew">
+                    <MenuFlyoutSubItem x:Uid="MenuNewDataSource" x:Name="MenuNewDataSource" />
+                    <MenuFlyoutItem x:Uid="MenuNewSqlFile" x:Name="MenuNewSqlFile" Click="OnNewQueryTab" IsEnabled="False" />
+                    <MenuFlyoutItem x:Uid="MenuNewFolder" x:Name="MenuNewFolder" Click="OnNewFolder" />
+                </MenuFlyoutSubItem>
                 <MenuFlyoutItem x:Uid="MenuOpenFile" x:Name="MenuOpenFile" Click="OnOpenFile">
                     <MenuFlyoutItem.Icon><SymbolIcon Symbol="OpenFile" /></MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>

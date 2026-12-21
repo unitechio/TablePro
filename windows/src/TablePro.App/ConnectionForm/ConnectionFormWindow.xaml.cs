@@ -539,6 +539,24 @@ public sealed partial class ConnectionFormWindow : Window
         ToolTipService.SetToolTip(StatusText, string.IsNullOrEmpty(text) ? null : text);
         CopyStatusButton.Content = Strings.Get("CopyStatus");
         CopyStatusButton.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        // A failure can be searched by its code, and an Oracle code has the vendor's own page.
+        SearchErrorButton.Visibility = success == false && text.Length > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        TroubleshootingButton.Visibility = success == false && ErrorHelp.TroubleshootingUri(text) is not null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private async void OnSearchError(object sender, RoutedEventArgs e) =>
+        await Launcher.LaunchUriAsync(ErrorHelp.SearchUri(StatusText.Text));
+
+    private async void OnTroubleshooting(object sender, RoutedEventArgs e)
+    {
+        if (ErrorHelp.TroubleshootingUri(StatusText.Text) is { } page)
+        {
+            await Launcher.LaunchUriAsync(page);
+        }
     }
 
     // The whole test result, diagnostic included, for pasting into a

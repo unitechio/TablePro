@@ -46,6 +46,8 @@
                         <Button x:Uid="RetryButton" x:Name="RetryButton" AutomationProperties.AutomationId="RetryButton" Click="OnRetry" Style="{StaticResource AccentButtonStyle}" />
                         <Button x:Uid="EditConnectionButton" x:Name="EditConnectionButton" AutomationProperties.AutomationId="EditConnectionButton" Click="OnEditConnection" />
                         <Button x:Uid="CopyDetailsButton" x:Name="CopyDetailsButton" AutomationProperties.AutomationId="CopyDetailsButton" Click="OnCopyDetails" />
+                        <Button x:Uid="SearchErrorButton" x:Name="SearchErrorButton" AutomationProperties.AutomationId="SearchErrorButton" Click="OnSearchError" Visibility="Collapsed" />
+                        <Button x:Uid="TroubleshootingButton" x:Name="TroubleshootingButton" AutomationProperties.AutomationId="TroubleshootingButton" Click="OnTroubleshooting" Visibility="Collapsed" />
                     </StackPanel>
                 </InfoBar.Content>
             </InfoBar>

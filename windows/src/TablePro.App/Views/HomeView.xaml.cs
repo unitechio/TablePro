@@ -57,6 +57,7 @@ public sealed partial class HomeView : UserControl
         _shell = shell;
         InitializeComponent();
         ConnectionTree.ItemInvoked += OnLibraryItemInvoked;
+        ConnectionTree.ContextRequested += OnTreeContextRequested;
         workbench.LibraryChanged += async (_, _) => await ReloadAsync().ConfigureAwait(true);
         // A read that changed none of the team's rows leaves the tree, and a rename in it, alone.
         workbench.TeamLibraryChanged += (_, _) =>
@@ -572,9 +573,32 @@ public sealed partial class HomeView : UserControl
             AddItem(menu, "MenuConnect", Symbol.Play, () => Connect(targets));
             if (targets.Count == 1)
             {
+                AddItem(menu, "MenuProperties", Symbol.Setting, () => _shell.EditConnection(connection));
                 AddItem(menu, "MenuEdit", Symbol.Edit, () => _shell.EditConnection(connection));
                 AddItem(menu, "MenuRename", Symbol.Rename, () => StartRename(item));
                 AddItem(menu, "MenuDuplicate", Symbol.Copy, async () => await DuplicateAsync(connection).ConfigureAwait(true));
+            }
+
+            menu.Items.Add(NewSubmenu(connection));
+            if (targets.Count == 1)
+            {
+                menu.Items.Add(CopySubmenu(connection));
+            }
+
+            AddItem(menu, "MenuRefreshItem", Symbol.Refresh, async () => await ReloadAsync().ConfigureAwait(true));
+            if (targets.Count == 1)
+            {
+                AddItem(menu, "MenuDisconnectItem", Symbol.Stop, () => _shell.Disconnect(connection));
+                menu.Items.Add(ConnectionColorMenu(targets));
+                AddItem(
+                    menu,
+                    "MenuQuickDocumentation",
+                    Symbol.Help,
+                    async () => await QuickDocumentationAsync(connection).ConfigureAwait(true));
+                menu.Items.Add(NavigationSubmenu(connection));
+                menu.Items.Add(SqlScriptsSubmenu());
+                menu.Items.Add(ToolsSubmenu(connection));
+                menu.Items.Add(ImportExportSubmenu());
             }
 
             var ids = Ids(targets);
@@ -631,7 +655,9 @@ public sealed partial class HomeView : UserControl
         else if (item.Node.Group is { } group)
         {
             AddItem(menu, "MenuNewSubgroup", Symbol.NewFolder, async () => await NewGroupAsync(group.Id).ConfigureAwait(true));
+            menu.Items.Add(NewSubmenu(null));
             AddItem(menu, "MenuRename", Symbol.Rename, () => StartRename(item));
+            AddItem(menu, "MenuRefreshItem", Symbol.Refresh, async () => await ReloadAsync().ConfigureAwait(true));
             menu.Items.Add(GroupColorMenu(group));
             if (_snapshot.Projects.Count > 0 && LibraryScope.CanMove(group))
             {
@@ -753,6 +779,203 @@ public sealed partial class HomeView : UserControl
         if (outcome is TeamPublishOutcome.Conflicts)
         {
             await TeamDialogs.ResolveConflictsAsync(this, _workbench).ConfigureAwait(true);
+        }
+    }
+
+    private static MenuFlyoutSubItem Submenu(string text, Symbol icon) =>
+        new() { Text = Strings.Get(text), Icon = new SymbolIcon(icon) };
+
+    // DataGrip's New menu: a console on this data source, a data source of any engine the app
+    // really drives, from a URL or a file, and a folder.
+    private MenuFlyoutSubItem NewSubmenu(SavedConnection? connection)
+    {
+        var menu = Submenu("MenuNewSubmenu", Symbol.Add);
+        if (connection is not null)
+        {
+            AddItem(menu.Items, "MenuNewQueryConsole", Symbol.Document, () => _shell.Connect(connection));
+        }
+
+        menu.Items.Add(DataSourceSubmenu());
+        AddItem(menu.Items, "MenuNewFromUrlItem", Symbol.Link, ShowUrlFlyout);
+        AddItem(menu.Items, "MenuNewSqlFileItem", Symbol.OpenFile, async () => await _shell.OpenFileAsync().ConfigureAwait(true));
+        AddItem(menu.Items, "MenuImportFromFileItem", Symbol.Import, async () => await _shell.ImportAsync().ConfigureAwait(true));
+        AddItem(menu.Items, "MenuNewFolderItem", Symbol.NewFolder, async () => await NewGroupAsync(null).ConfigureAwait(true));
+        return menu;
+    }
+
+    // Every engine the core drives, each opening the form on that engine.
+    private MenuFlyoutSubItem DataSourceSubmenu()
+    {
+        var menu = Submenu("MenuNewDataSource", Symbol.Add);
+        foreach (var engine in _workbench.Engines)
+        {
+            var item = new MenuFlyoutItem { Text = engine.DisplayName };
+            AutomationProperties.SetAutomationId(item, "NewDataSource_" + engine.Id);
+            item.Click += (_, _) => _shell.NewConnection(ConnectionDraft.New(engine));
+            menu.Items.Add(item);
+        }
+
+        return menu;
+    }
+
+    private void ShowUrlFlyout() => HomeUrlFlyout.ShowAt(NewFromUrlButton);
+
+    private MenuFlyoutSubItem CopySubmenu(SavedConnection connection)
+    {
+        var menu = Submenu("MenuCopySubmenu", Symbol.Copy);
+        AddItem(menu.Items, "MenuDuplicate", Symbol.Copy, async () => await DuplicateAsync(connection).ConfigureAwait(true));
+        AddItem(menu.Items, "ObjectMenuCopyName", Symbol.Copy, () => CopyText(connection.Name));
+        AddItem(menu.Items, "MenuCopyDetails", Symbol.Copy, () => CopyText(DetailsOf(connection)));
+        return menu;
+    }
+
+    private MenuFlyoutSubItem NavigationSubmenu(SavedConnection connection)
+    {
+        var menu = Submenu("MenuNavigation", Symbol.Forward);
+        AddItem(menu.Items, "MenuConnect", Symbol.Play, () => _shell.Connect(connection));
+        AddItem(menu.Items, "MenuDiagramItem", Symbol.PreviewLink, () => _shell.ConnectAndDiagram(connection));
+        AddItem(menu.Items, "MenuProperties", Symbol.Setting, () => _shell.EditConnection(connection));
+        return menu;
+    }
+
+    private MenuFlyoutSubItem SqlScriptsSubmenu()
+    {
+        var menu = Submenu("MenuSqlScripts", Symbol.Document);
+        AddItem(menu.Items, "MenuOpenSqlFile", Symbol.OpenFile, async () => await _shell.OpenFileAsync().ConfigureAwait(true));
+        AddItem(menu.Items, "MenuExportConnectionsItem", Symbol.Download, async () => await ExportConnectionsAsync().ConfigureAwait(true));
+        AddItem(menu.Items, "MenuImportFromFileItem", Symbol.Import, async () => await _shell.ImportAsync().ConfigureAwait(true));
+        return menu;
+    }
+
+    private MenuFlyoutSubItem ToolsSubmenu(SavedConnection connection)
+    {
+        var menu = Submenu("MenuTools", Symbol.Repair);
+        AddItem(menu.Items, "MenuTestConnection", Symbol.Play, async () => await TestConnectionAsync(connection).ConfigureAwait(true));
+        AddItem(menu.Items, "MenuDiagramItem", Symbol.PreviewLink, () => _shell.ConnectAndDiagram(connection));
+        AddItem(menu.Items, "MenuQuickDocumentation", Symbol.Help, async () => await QuickDocumentationAsync(connection).ConfigureAwait(true));
+        return menu;
+    }
+
+    private MenuFlyoutSubItem ImportExportSubmenu()
+    {
+        var menu = Submenu("MenuImportExport", Symbol.Import);
+        AddItem(menu.Items, "MenuExportConnectionsItem", Symbol.Download, async () => await ExportConnectionsAsync().ConfigureAwait(true));
+        AddItem(menu.Items, "MenuImportFromFileItem", Symbol.Import, async () => await _shell.ImportAsync().ConfigureAwait(true));
+        AddItem(menu.Items, "MenuImportFromAppItem", Symbol.Import, async () => await _shell.ImportFromAppAsync().ConfigureAwait(true));
+        return menu;
+    }
+
+    // The connection's colour, as the form's Appearance section sets it; a save with no secrets
+    // keeps the stored ones, so only the colour changes.
+    private MenuFlyoutSubItem ConnectionColorMenu(List<SavedConnection> targets)
+    {
+        var menu = Submenu("MenuSetColor", Symbol.FontColor);
+        AutomationProperties.SetAutomationId(menu, "ConnectionColorMenu");
+        foreach (var color in GroupColors)
+        {
+            var choice = new RadioMenuFlyoutItem
+            {
+                Text = Strings.Get(color.Length == 0 ? "ColorNone" : "Color_" + color),
+                GroupName = "ConnectionColor",
+                IsChecked = targets.All(target =>
+                    string.Equals(target.Color ?? string.Empty, color, StringComparison.Ordinal)),
+            };
+            if (color.Length > 0)
+            {
+                var icon = new SymbolIcon(Symbol.FontColor);
+                EngineIcons.Tint(icon, color);
+                choice.Icon = icon;
+            }
+
+            var picked = color.Length == 0 ? null : color;
+            choice.Click += async (_, _) => await Write(async () =>
+            {
+                foreach (var target in targets)
+                {
+                    await _workbench.Library.SaveAsync(target with { Color = picked }, ConnectionSecrets.None)
+                        .ConfigureAwait(true);
+                }
+            }).ConfigureAwait(true);
+            menu.Items.Add(choice);
+        }
+
+        return menu;
+    }
+
+    // What the connection names, never its password: the quick documentation and the copy share it.
+    private string DetailsOf(SavedConnection connection) => Strings.Format(
+        "QuickDocBody",
+        _workbench.EngineName(connection.EngineId),
+        connection.Host,
+        connection.Port,
+        connection.Database,
+        connection.UserName);
+
+    private async Task QuickDocumentationAsync(SavedConnection connection)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
+            Title = connection.Name,
+            Content = new TextBlock { Text = DetailsOf(connection), IsTextSelectionEnabled = true },
+            CloseButtonText = Strings.Get("Close"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+        await WindowDialogs.ShowAsync(dialog, this).ConfigureAwait(true);
+    }
+
+    // Diagnostics: log in with the saved settings and stored secrets, then close again.
+    private async Task TestConnectionAsync(SavedConnection connection)
+    {
+        try
+        {
+            await _workbench.Core.TestConnectionAsync(
+                connection, ConnectionSecrets.None, new CredentialDialogs(this)).ConfigureAwait(true);
+            ShowMessage(Strings.Format("TestConnectionDone", connection.Name), InfoBarSeverity.Success);
+        }
+        catch (TableProException exception)
+        {
+            ShowMessage(
+                Strings.Format("TestConnectionFailed", connection.Name, Strings.Error(exception.Error)),
+                InfoBarSeverity.Error);
+        }
+    }
+
+    private static void CopyText(string text)
+    {
+        var package = new DataPackage();
+        package.SetText(text);
+        try
+        {
+            Clipboard.SetContent(package);
+            Clipboard.Flush();
+        }
+        catch (COMException)
+        {
+            // Another program holds the clipboard open; copying again works once it lets go.
+        }
+    }
+
+    // The New menu on the tree's empty ground, where DataGrip puts it on the tool window.
+    private void OnTreeContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        if (args.Handled)
+        {
+            return;
+        }
+
+        var menu = new MenuFlyout();
+        menu.Items.Add(NewSubmenu(null));
+        AddItem(menu, "MenuRefreshItem", Symbol.Refresh, async () => await ReloadAsync().ConfigureAwait(true));
+        args.Handled = true;
+        if (args.TryGetPosition(sender, out var point))
+        {
+            menu.ShowAt(sender, new FlyoutShowOptions { Position = point });
+        }
+        else
+        {
+            menu.ShowAt((FrameworkElement)sender);
         }
     }
 
@@ -1136,6 +1359,9 @@ public sealed partial class HomeView : UserControl
             await Write(() => _workbench.Library.DeleteTagAsync(tag.Id)).ConfigureAwait(true);
         }
     }
+
+    // File > New > Folder, which the window asks the page for.
+    public Task NewFolderAsync() => NewGroupAsync(null);
 
     private Task NewGroupAsync(Guid? parent) =>
         AskNameAsync(

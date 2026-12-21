@@ -92,6 +92,8 @@ public sealed partial class QueryTabView
         SqlText.CompletionSource = new SessionCompletion(share.Session, () => _model.Database, workbench.GetSavedQueriesAsync);
         AutomationProperties.SetName(SqlText, Strings.Format("EditorName", _model.Title));
         ShowDatabase();
+        ExplainButton.Visibility = _explainVariants.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowTx(TransactionState.Idle, canCommit: false);
         _model.StateChanged += (_, _) => OnModelStateChanged();
         _model.FileSaved += (_, path) => FileSaved?.Invoke(this, path);
         _model.RunEnded += (_, end) => RunEnded?.Invoke(this, end);
@@ -171,6 +173,9 @@ public sealed partial class QueryTabView
 
     // Save query... on the editor's menu; the workspace asks its name and folder.
     public event EventHandler? SaveQueryRequested;
+
+    // The toolbar's New console; the workspace opens another query tab beside this one.
+    internal event EventHandler? NewConsoleRequested;
 
     // Explain, Review or Optimize with AI on the editor's menu, or Fix with AI on a refused run; the workspace asks.
     internal event EventHandler<AssistantRequest>? AssistantRequested;
@@ -418,6 +423,7 @@ public sealed partial class QueryTabView
 
     void IQueryTabView.ShowTransaction(TransactionState state, bool changed, bool canCommit)
     {
+        ShowTx(state, canCommit);
         if (!WorkspaceNotices.Holds(state))
         {
             TransactionBar.IsOpen = false;
@@ -692,9 +698,15 @@ public sealed partial class QueryTabView
             return;
         }
 
-        var name = _model.ShownDatabase ?? Strings.Get("QueryDatabaseNone");
+        var schemas = _share.Session.Layout == DatabaseLayout.AsSchemas;
+        var name = _model.ShownDatabase ?? Strings.Get(schemas ? "QuerySchemaNone" : "QueryDatabaseNone");
         DatabaseButton.Label = name;
-        AutomationProperties.SetName(DatabaseButton, Strings.Format("QueryDatabaseButtonName", name));
+        AutomationProperties.SetName(
+            DatabaseButton,
+            Strings.Format(schemas ? "QuerySchemaButtonName" : "QueryDatabaseButtonName", name));
+        ToolTipService.SetToolTip(
+            DatabaseButton,
+            Strings.Get(schemas ? "QuerySchemaButtonTip" : "QueryDatabaseButtonTip"));
         DatabaseButton.IsEnabled = _model.CanPickDatabase;
         DatabaseButton.Visibility = Visibility.Visible;
     }
@@ -723,22 +735,56 @@ public sealed partial class QueryTabView
             return;
         }
 
+        var schemas = _share.Session.Layout == DatabaseLayout.AsSchemas;
         var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        if (choices.UserDatabases.Count > 0 && choices.SystemDatabases.Count > 0)
+        {
+            menu.Items.Add(SectionItem(schemas ? "QuerySchemaUserSection" : "QueryDatabaseUserSection"));
+        }
+
         AddDatabases(menu, choices.UserDatabases, choices.Current);
         if (choices.SystemDatabases.Count > 0)
         {
             if (menu.Items.Count > 0)
             {
                 menu.Items.Add(new MenuFlyoutSeparator());
+                menu.Items.Add(SectionItem(schemas ? "QuerySchemaSystemSection" : "QueryDatabaseSystemSection"));
             }
 
             AddDatabases(menu, choices.SystemDatabases, choices.Current);
         }
 
-        if (menu.Items.Count == 0)
+        if (choices.UserDatabases.Count == 0 && choices.SystemDatabases.Count == 0)
         {
-            menu.Items.Add(new MenuFlyoutItem { Text = Strings.Get("QueryDatabaseEmpty"), IsEnabled = false });
+            menu.Items.Add(new MenuFlyoutItem
+            {
+                Text = Strings.Get(schemas ? "QuerySchemaEmpty" : "QueryDatabaseEmpty"),
+                IsEnabled = false,
+            });
         }
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var refresh = new MenuFlyoutItem
+        {
+            Text = Strings.Get(schemas ? "QuerySchemaRefresh" : "QueryDatabaseRefresh"),
+            Icon = new SymbolIcon(Symbol.Refresh),
+        };
+        AutomationProperties.SetAutomationId(refresh, "QuerySchemaRefresh");
+        refresh.Click += async (_, _) =>
+        {
+            try
+            {
+                await _share.Session.RefreshSchemasAsync().ConfigureAwait(true);
+            }
+            catch (TableProException exception)
+            {
+                Results.ShowError(exception.Error);
+                return;
+            }
+
+            OnDatabase(sender, e);
+        };
+        menu.Items.Add(refresh);
 
         // A command in the bar's overflow has no place of its own on screen, so its menu opens at the bar.
         menu.ShowAt(DatabaseButton.IsInOverflow ? Commands : DatabaseButton);
@@ -772,6 +818,80 @@ public sealed partial class QueryTabView
             await _model.ReloadAsync().ConfigureAwait(true);
         }
     }
+
+    // A section head in the schema picker, as DataGrip heads its user and system schemas.
+    private static MenuFlyoutItem SectionItem(string text) =>
+        new() { Text = Strings.Get(text), IsEnabled = false };
+
+    // The Tx indicator and the toolbar's Commit/Roll back follow the transaction this console holds.
+    private void ShowTx(TransactionState state, bool canCommit)
+    {
+        var word = Strings.Get(state switch
+        {
+            TransactionState.InTransaction => "TxOpen",
+            TransactionState.Failed => "TxFailed",
+            TransactionState.Unknown => "TxUnknown",
+            _ => "TxIdle",
+        });
+        TxButton.Label = Strings.Format("TxLabel", word);
+        AutomationProperties.SetName(TxButton, TxButton.Label);
+        var held = WorkspaceNotices.Holds(state);
+        CommitToolbarButton.Visibility = held && canCommit ? Visibility.Visible : Visibility.Collapsed;
+        RollbackToolbarButton.Visibility = held ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnTx(object sender, RoutedEventArgs e)
+    {
+        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        if (WorkspaceNotices.Holds(_model.Transaction))
+        {
+            var commit = new MenuFlyoutItem
+            {
+                Text = Strings.Get("TxMenuCommit"),
+                Icon = new SymbolIcon(Symbol.Accept),
+                IsEnabled = _model.Transaction != TransactionState.Failed,
+            };
+            AutomationProperties.SetAutomationId(commit, "TxMenuCommit");
+            commit.Click += OnCommit;
+            menu.Items.Add(commit);
+            var rollBack = new MenuFlyoutItem
+            {
+                Text = Strings.Get("TxMenuRollBack"),
+                Icon = new SymbolIcon(Symbol.Undo),
+            };
+            AutomationProperties.SetAutomationId(rollBack, "TxMenuRollBack");
+            rollBack.Click += OnRollBack;
+            menu.Items.Add(rollBack);
+        }
+        else
+        {
+            menu.Items.Add(new MenuFlyoutItem { Text = Strings.Get("TxMenuNone"), IsEnabled = false });
+        }
+
+        menu.ShowAt(TxButton.IsInOverflow ? Commands : TxButton);
+    }
+
+    private void OnExplain(object sender, RoutedEventArgs e)
+    {
+        if (_explainVariants is [var only])
+        {
+            ExplainPlan(only);
+            return;
+        }
+
+        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        foreach (var variant in _explainVariants)
+        {
+            var item = new MenuFlyoutItem { Text = ExplainLabel(variant) };
+            item.Click += (_, _) => ExplainPlan(variant);
+            menu.Items.Add(item);
+        }
+
+        menu.ShowAt(ExplainButton.IsInOverflow ? Commands : ExplainButton);
+    }
+
+    private void OnNewConsole(object sender, RoutedEventArgs e) =>
+        NewConsoleRequested?.Invoke(this, EventArgs.Empty);
 
     private async void OnCommit(object sender, RoutedEventArgs e) => await _model.CommitAsync().ConfigureAwait(true);
 

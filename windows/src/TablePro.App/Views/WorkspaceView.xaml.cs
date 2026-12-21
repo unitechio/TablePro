@@ -35,6 +35,10 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
     private int _catalogGeneration;
     private bool _singleSchema;
     private string _failureDetails = string.Empty;
+
+    // Set from the Connections page's ER diagram command: the diagram opens once the connect lands.
+    internal bool DiagramOnConnect { get; set; }
+
     private int _filterGeneration;
     private CancellationTokenSource? _filtering;
 
@@ -274,6 +278,11 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         EditConnectionButton.Visibility = _connection.ConnectionId is null ? Visibility.Collapsed : Visibility.Visible;
         FailureBar.Title = Strings.Format("ConnectFailedTitle", _connection.Title);
         FailureBar.Message = message;
+        SearchErrorButton.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TroubleshootingButton.Visibility = ErrorHelp.TroubleshootingUri(details) is not null
+            || ErrorHelp.TroubleshootingUri(message) is not null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         // Narrator reads an InfoBar when it opens, not when its text changes, so it opens again.
         FailureBar.IsOpen = false;
         FailureBar.IsOpen = true;
@@ -336,6 +345,12 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         }
 
         Start();
+        if (DiagramOnConnect)
+        {
+            DiagramOnConnect = false;
+            OpenDiagram(_defaultDatabase);
+        }
+
         if (HistoryVisible)
         {
             _ = ShowHistoryAsync(focus: false);
@@ -474,6 +489,16 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
     // Also how SQL from elsewhere opens in an editor: a definition's text or a run from the history.
     public void NewQueryTab(string? sql = null, string? title = null) =>
         AddQuery(sql, title ?? NextQueryTitle(), null, _defaultDatabase);
+
+    private void OnNewConsoleRequested(object? sender, EventArgs e) => NewQueryTab();
+
+    // A console in one schema: where schemas are the databases it runs there, else in the current one.
+    private void NewConsoleIn(string? schema) =>
+        AddQuery(
+            null,
+            NextQueryTitle(),
+            null,
+            _session is { Layout: DatabaseLayout.AsSchemas } ? schema : _defaultDatabase);
 
     // A definition read from another database runs there; rolledBack says the app ended in the tab's transaction.
     private void AddQuery(
@@ -1417,6 +1442,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             query.HistoryRecorded += OnHistoryRecorded;
             query.CanSaveQuery = CanShowSavedQueries;
             query.SaveQueryRequested += OnSaveQueryRequested;
+            query.NewConsoleRequested += OnNewConsoleRequested;
             query.OpenFilesRequested += OnOpenFilesRequested;
             query.FileSaved += OnFileSaved;
             query.RunEnded += OnRunEnded;
@@ -1509,6 +1535,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         {
             query.HistoryRecorded -= OnHistoryRecorded;
             query.SaveQueryRequested -= OnSaveQueryRequested;
+            query.NewConsoleRequested -= OnNewConsoleRequested;
             query.OpenFilesRequested -= OnOpenFilesRequested;
             query.FileSaved -= OnFileSaved;
             query.RunEnded -= OnRunEnded;
@@ -2771,7 +2798,19 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             menu.Items.Add(new MenuFlyoutSeparator());
         }
 
+        menu.Items.Add(ObjectMenuItem(
+            "ObjectMenuNewQueryConsole", Symbol.Document, () => NewConsoleIn(entry.Schema)));
+        menu.Items.Add(ObjectMenuItem("ObjectMenuERDiagram", Symbol.PreviewLink, () => OpenDiagram(entry.Schema)));
+        menu.Items.Add(ObjectMenuItem(
+            "ObjectMenuRefresh", Symbol.Refresh, async () => await RefreshAsync().ConfigureAwait(true)));
+        menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(ObjectMenuItem("ObjectMenuCopyName", Symbol.Copy, () => CopyText(entry.Name)));
+        if (entry.Schema is { Length: > 0 } owner)
+        {
+            menu.Items.Add(ObjectMenuItem(
+                "ObjectMenuCopyQualifiedName", Symbol.Copy, () => CopyText(owner + "." + entry.Name)));
+        }
+
         AddChangeItems(menu, entry);
         AddMaintenanceItems(menu, entry);
         ShowMenu(menu, row, args);
@@ -2819,7 +2858,17 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             }
         }
 
+        menu.Items.Add(ObjectMenuItem(
+            "ObjectMenuNewQueryConsole", Symbol.Document, () => NewConsoleIn(schema)));
         menu.Items.Add(ObjectMenuItem("ObjectMenuERDiagram", Symbol.PreviewLink, () => OpenDiagram(schema)));
+        if (_session is { Layout: DatabaseLayout.AsSchemas } current)
+        {
+            menu.Items.Add(ObjectMenuItem(
+                "SchemaMenuSetCurrent", Symbol.Accept, () => PickDatabase(current, schema)));
+        }
+
+        menu.Items.Add(ObjectMenuItem(
+            "ObjectMenuRefresh", Symbol.Refresh, async () => await RefreshAsync().ConfigureAwait(true)));
         AddTransferItems(menu, schema, schemaRow: copyName);
         if (copyName)
         {
@@ -3251,6 +3300,17 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
     private void OnEditConnection(object sender, RoutedEventArgs e) => EditRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnCopyDetails(object sender, RoutedEventArgs e) => CopyText(_failureDetails);
+
+    private async void OnSearchError(object sender, RoutedEventArgs e) =>
+        await Windows.System.Launcher.LaunchUriAsync(ErrorHelp.SearchUri(_failureDetails));
+
+    private async void OnTroubleshooting(object sender, RoutedEventArgs e)
+    {
+        if (ErrorHelp.TroubleshootingUri(_failureDetails) is { } page)
+        {
+            await Windows.System.Launcher.LaunchUriAsync(page);
+        }
+    }
 
     // The header a rename swapped for its box, and what the strip allowed before it.
     private sealed class TabRename(

@@ -789,6 +789,7 @@ impl Connection for OracleConnection {
             client,
             self.relay.clone(),
             self.settings.read_only,
+            self.config.transaction_control == "auto",
             options.statement_timeout,
             current_schema,
         )))

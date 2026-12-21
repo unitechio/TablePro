@@ -88,7 +88,7 @@ public sealed record OracleConnectionSpec
         && Blank(InstantClientDir) is null
         && Blank(HelperPath) is null
         && ReadOnly is not true
-        && TransactionControl is not OracleTransactionControl.Manual
+        && TransactionControl is not OracleTransactionControl.Auto
         && KeepAliveSeconds is null or 0
         && AutoDisconnectSeconds is null or 0
         && Blank(TimeZone) is null
@@ -704,9 +704,10 @@ public sealed record OracleConnectionSpec
                 writer.WriteBoolean("readOnly", true);
             }
 
-            if (TransactionControl is OracleTransactionControl.Manual)
+            // Manual is the driver's default, so only Auto is written.
+            if (TransactionControl is OracleTransactionControl.Auto)
             {
-                writer.WriteString("transactionControl", "manual");
+                writer.WriteString("transactionControl", "auto");
             }
 
             if (KeepAliveSeconds is > 0)

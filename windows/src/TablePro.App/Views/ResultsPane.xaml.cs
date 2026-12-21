@@ -32,6 +32,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
     private CancellationTokenSource? _summing;
     private Action? _goToError;
     private Action? _fix;
+    private string? _errorMessage;
     private SelectionSummary? _summary;
     private readonly JsonResultView _jsonView = new() { Visibility = Visibility.Collapsed };
     private bool _showsJson;
@@ -304,6 +305,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
 
     public void ShowError(string message)
     {
+        _errorMessage = message;
         ClearErrorActions();
         ErrorBar.Severity = InfoBarSeverity.Error;
         ErrorBar.Message = message;
@@ -326,6 +328,43 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         ShowErrorActions();
     }
 
+    // Copy, a web search for the code, and Oracle's own page for it, as DataGrip's error popup offers.
+    private void AddErrorHelpButtons(List<Button> buttons)
+    {
+        if (_errorMessage is not { Length: > 0 } message)
+        {
+            return;
+        }
+
+        buttons.Add(ErrorAction("CopyErrorButton", "CopyErrorButton", () => CopyText(message)));
+        buttons.Add(ErrorAction(
+            "SearchErrorButton",
+            "SearchErrorButton",
+            async () => await Windows.System.Launcher.LaunchUriAsync(ErrorHelp.SearchUri(message))));
+        if (ErrorHelp.TroubleshootingUri(message) is { } page)
+        {
+            buttons.Add(ErrorAction(
+                "TroubleshootingButton",
+                "TroubleshootingButton",
+                async () => await Windows.System.Launcher.LaunchUriAsync(page)));
+        }
+    }
+
+    private static void CopyText(string text)
+    {
+        var package = new DataPackage();
+        package.SetText(text);
+        try
+        {
+            Clipboard.SetContent(package);
+            Clipboard.Flush();
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            // Another program holds the clipboard open; copying again works once it lets go.
+        }
+    }
+
     // One action is the bar's own button; Go to Error and Fix with AI together sit side by side under the message, as
     // the Linux app shows them.
     private void ShowErrorActions()
@@ -340,6 +379,8 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         {
             buttons.Add(ErrorAction("AiFix", "FixWithAiButton", fix));
         }
+
+        AddErrorHelpButtons(buttons);
 
         ErrorBar.ActionButton = buttons.Count == 1 ? buttons[0] : null;
         if (buttons.Count < 2)
@@ -372,6 +413,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         Release();
         Outcome = null;
         RowsAffected = null;
+        _errorMessage = null;
         ClearErrorActions();
         ErrorBar.IsOpen = false;
         Placeholder.Text = Strings.Get("ResultsEmpty");
@@ -386,6 +428,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
     {
         ArgumentNullException.ThrowIfNull(rawText);
         CloseFind(refocus: false);
+        _errorMessage = null;
         ClearErrorActions();
         ErrorBar.IsOpen = false;
         LeaveScript();
@@ -417,6 +460,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         ArgumentNullException.ThrowIfNull(run);
         ClearPlan();
         LeaveScript();
+        _errorMessage = null;
         ClearErrorActions();
         ErrorBar.IsOpen = false;
         Status(Strings.Get("StatusRunning"));
@@ -568,6 +612,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(log);
         ClearPlan();
+        _errorMessage = null;
         ClearErrorActions();
         ErrorBar.IsOpen = false;
         Status(Strings.Get("StatusRunning"));

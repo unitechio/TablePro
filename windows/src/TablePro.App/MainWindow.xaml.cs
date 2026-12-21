@@ -231,6 +231,42 @@ public sealed partial class MainWindow : Window, IShell, IWorkspaceHost
         ConnectSaved(connection);
     }
 
+    public void ConnectAndDiagram(SavedConnection connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        if (!IsPrimary)
+        {
+            _primary.Activate();
+            _primary.ConnectAndDiagram(connection);
+            return;
+        }
+
+        var open = ConnectSaved(connection);
+        if (open.Session is not null)
+        {
+            open.View.OpenDiagram(null);
+        }
+        else
+        {
+            open.View.DiagramOnConnect = true;
+        }
+    }
+
+    public void Disconnect(SavedConnection connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        if (!IsPrimary)
+        {
+            _primary.Disconnect(connection);
+            return;
+        }
+
+        if (_open.FirstOrDefault(each => each.ConnectionId == connection.Id) is { } open)
+        {
+            _ = CloseConnectionAsync(open);
+        }
+    }
+
     private OpenConnection ConnectSaved(SavedConnection connection)
     {
         var open = Open(new SessionConnection
@@ -867,6 +903,15 @@ public sealed partial class MainWindow : Window, IShell, IWorkspaceHost
 
     private void Prepare()
     {
+        // File > New > Data source lists every engine the core drives.
+        foreach (var engine in _workbench.Engines)
+        {
+            var item = new MenuFlyoutItem { Text = engine.DisplayName };
+            AutomationProperties.SetAutomationId(item, "MenuNewDataSource_" + engine.Id);
+            item.Click += (_, _) => NewConnection(ConnectionDraft.New(engine));
+            MenuNewDataSource.Items.Add(item);
+        }
+
         var scale = WindowInterop.Scale(this);
         _presenter.PreferredMinimumWidth = (int)(720 * scale);
         _presenter.PreferredMinimumHeight = (int)(480 * scale);
@@ -2241,6 +2286,7 @@ public sealed partial class MainWindow : Window, IShell, IWorkspaceHost
         var tab = workspace?.ActiveTab;
         var front = Rail.Content is WorkspaceView ? _front : null;
         MenuNewQueryTab.IsEnabled = workspace is not null;
+        MenuNewSqlFile.IsEnabled = workspace is not null;
         ShowTerminalCommands(workspace, tab);
         MenuCloseTab.IsEnabled = tab is not null;
         MenuReopenTab.IsEnabled = workspace?.CanReopenTab ?? false;
@@ -2341,6 +2387,15 @@ public sealed partial class MainWindow : Window, IShell, IWorkspaceHost
     private async void OnExportConnections(object sender, RoutedEventArgs e) => await ExportConnectionsAsync();
 
     private void OnNewQueryTab(object sender, RoutedEventArgs e) => Workspace?.NewQueryTab();
+
+    private async void OnNewFolder(object sender, RoutedEventArgs e)
+    {
+        if (_home is { } home)
+        {
+            ShowHome();
+            await home.NewFolderAsync().ConfigureAwait(true);
+        }
+    }
 
     private void OnNewTerminalTab(object sender, RoutedEventArgs e) => Workspace?.NewTerminalTab();
 

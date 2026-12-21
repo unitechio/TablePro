@@ -795,7 +795,7 @@
     <value>Show or hide the password</value>
   </data>
   <data name="OracleTestDiagnostic" xml:space="preserve">
-    <value>Tried {0} {1}:{2} {3} via {4}</value>
+    <value>Oracle database, {4} driver. Tried {0} {1}:{2} {3}</value>
   </data>
   <data name="OracleUppercaseKeywordsCard.Header" xml:space="preserve">
     <value>Uppercase Oracle keywords</value>
@@ -12540,5 +12540,204 @@ New fingerprint: {2}</value>
   </data>
   <data name="DiagramBadgePrimaryForeign" xml:space="preserve">
     <value>PK FK</value>
+  </data>
+  <data name="ExplainButton.Label" xml:space="preserve">
+    <value>Explain</value>
+  </data>
+  <data name="ExplainButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Explain plan for the statement at the caret</value>
+  </data>
+  <data name="NewConsoleButton.Label" xml:space="preserve">
+    <value>New console</value>
+  </data>
+  <data name="NewConsoleButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open a new query console in this connection</value>
+  </data>
+  <data name="CommitToolbarButton.Label" xml:space="preserve">
+    <value>Commit</value>
+  </data>
+  <data name="RollbackToolbarButton.Label" xml:space="preserve">
+    <value>Roll back</value>
+  </data>
+  <data name="TxButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Transaction state of this console</value>
+  </data>
+  <data name="TxLabel" xml:space="preserve">
+    <value>Tx: {0}</value>
+  </data>
+  <data name="TxIdle" xml:space="preserve">
+    <value>none</value>
+  </data>
+  <data name="TxOpen" xml:space="preserve">
+    <value>open</value>
+  </data>
+  <data name="TxFailed" xml:space="preserve">
+    <value>failed</value>
+  </data>
+  <data name="TxUnknown" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="TxMenuCommit" xml:space="preserve">
+    <value>Commit</value>
+  </data>
+  <data name="TxMenuRollBack" xml:space="preserve">
+    <value>Roll back</value>
+  </data>
+  <data name="TxMenuNone" xml:space="preserve">
+    <value>No transaction is open on this console</value>
+  </data>
+  <data name="QuerySchemaButtonName" xml:space="preserve">
+    <value>Schema: {0}</value>
+  </data>
+  <data name="QuerySchemaButtonTip" xml:space="preserve">
+    <value>The schema this console runs in</value>
+  </data>
+  <data name="QuerySchemaNone" xml:space="preserve">
+    <value>No schema</value>
+  </data>
+  <data name="QuerySchemaEmpty" xml:space="preserve">
+    <value>No schemas</value>
+  </data>
+  <data name="QuerySchemaUserSection" xml:space="preserve">
+    <value>User schemas</value>
+  </data>
+  <data name="QuerySchemaSystemSection" xml:space="preserve">
+    <value>System schemas</value>
+  </data>
+  <data name="QueryDatabaseUserSection" xml:space="preserve">
+    <value>User databases</value>
+  </data>
+  <data name="QueryDatabaseSystemSection" xml:space="preserve">
+    <value>System databases</value>
+  </data>
+  <data name="QuerySchemaRefresh" xml:space="preserve">
+    <value>Refresh schemas</value>
+  </data>
+  <data name="QueryDatabaseRefresh" xml:space="preserve">
+    <value>Refresh databases</value>
+  </data>
+  <data name="SearchErrorButton" xml:space="preserve">
+    <value>Search error</value>
+  </data>
+  <data name="TroubleshootingButton" xml:space="preserve">
+    <value>Troubleshooting</value>
+  </data>
+  <data name="CopyErrorButton" xml:space="preserve">
+    <value>Copy error</value>
+  </data>
+  <data name="MenuProperties" xml:space="preserve">
+    <value>Properties...</value>
+  </data>
+  <data name="MenuNewSubmenu" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="MenuNewDataSource" xml:space="preserve">
+    <value>Data source</value>
+  </data>
+  <data name="MenuNewFolderItem" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="MenuNewQueryConsole" xml:space="preserve">
+    <value>Query console</value>
+  </data>
+  <data name="MenuCopySubmenu" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="MenuCopyDetails" xml:space="preserve">
+    <value>Copy details</value>
+  </data>
+  <data name="MenuRefreshItem" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="MenuSetColor" xml:space="preserve">
+    <value>Set color</value>
+  </data>
+  <data name="MenuQuickDocumentation" xml:space="preserve">
+    <value>Quick documentation</value>
+  </data>
+  <data name="MenuTestConnection" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="MenuDisconnectItem" xml:space="preserve">
+    <value>Deactivate (disconnect)</value>
+  </data>
+  <data name="MenuTools" xml:space="preserve">
+    <value>Tools</value>
+  </data>
+  <data name="MenuImportExport" xml:space="preserve">
+    <value>Import / Export</value>
+  </data>
+  <data name="MenuSqlScripts" xml:space="preserve">
+    <value>SQL scripts</value>
+  </data>
+  <data name="MenuNavigation" xml:space="preserve">
+    <value>Navigation</value>
+  </data>
+  <data name="MenuDiagramItem" xml:space="preserve">
+    <value>ER diagram</value>
+  </data>
+  <data name="MenuExportConnectionsItem" xml:space="preserve">
+    <value>Export connections...</value>
+  </data>
+  <data name="MenuImportFromFileItem" xml:space="preserve">
+    <value>Import from file...</value>
+  </data>
+  <data name="MenuImportFromAppItem" xml:space="preserve">
+    <value>Import from another app...</value>
+  </data>
+  <data name="MenuOpenSqlFile" xml:space="preserve">
+    <value>Open SQL file...</value>
+  </data>
+  <data name="MenuNewSqlFileItem" xml:space="preserve">
+    <value>SQL file</value>
+  </data>
+  <data name="MenuNewFromUrlItem" xml:space="preserve">
+    <value>Data source from URL...</value>
+  </data>
+  <data name="ObjectMenuNewQueryConsole" xml:space="preserve">
+    <value>New query console</value>
+  </data>
+  <data name="ObjectMenuRefresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="ObjectMenuCopyQualifiedName" xml:space="preserve">
+    <value>Copy qualified name</value>
+  </data>
+  <data name="SchemaMenuSetCurrent" xml:space="preserve">
+    <value>Set as current schema</value>
+  </data>
+  <data name="QuickDocBody" xml:space="preserve">
+    <value>Engine: {0}
+Host: {1}
+Port: {2}
+Database: {3}
+User: {4}</value>
+  </data>
+  <data name="TestConnectionDone" xml:space="preserve">
+    <value>Connection test succeeded for {0}.</value>
+  </data>
+  <data name="TestConnectionFailed" xml:space="preserve">
+    <value>Connection test failed for {0}: {1}</value>
+  </data>
+  <data name="MenuNew.Text" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="MenuNewDataSource.Text" xml:space="preserve">
+    <value>Data source</value>
+  </data>
+  <data name="MenuNewSqlFile.Text" xml:space="preserve">
+    <value>New SQL file</value>
+  </data>
+  <data name="MenuNewFolder.Text" xml:space="preserve">
+    <value>New folder</value>
+  </data>
+  <data name="SearchErrorButton.Content" xml:space="preserve">
+    <value>Search error</value>
+  </data>
+  <data name="TroubleshootingButton.Content" xml:space="preserve">
+    <value>Troubleshooting</value>
+  </data>
+  <data name="QueryDatabaseButtonTip" xml:space="preserve">
+    <value>The database this tab runs in</value>
   </data>
 </root>

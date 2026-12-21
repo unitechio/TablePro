@@ -33,7 +33,7 @@ public sealed class OracleConnectionSpecTests
             Type = OracleConnectionType.Service,
             ServiceName = "shop",
             ReadOnly = true,
-            TransactionControl = OracleTransactionControl.Manual,
+            TransactionControl = OracleTransactionControl.Auto,
             KeepAliveSeconds = 60,
             AutoDisconnectSeconds = 900,
             TimeZone = "Asia/Bangkok",
@@ -82,7 +82,7 @@ public sealed class OracleConnectionSpecTests
             Url = "jdbc:oracle:thin:@//db:1521/shop",
             Driver = OracleDriver.Thin,
             ReadOnly = false,
-            TransactionControl = OracleTransactionControl.Auto,
+            TransactionControl = OracleTransactionControl.Manual,
             KeepAliveSeconds = 0,
         };
 

@@ -14,6 +14,12 @@ internal interface IShell
 
     void Connect(SavedConnection connection);
 
+    // Connect, then open the ER diagram once the session lands.
+    void ConnectAndDiagram(SavedConnection connection);
+
+    // Close the open workspace for this connection, asking as Disconnect does; nothing where none is open.
+    void Disconnect(SavedConnection connection);
+
     // A team's copy, which this computer never saves.
     void Connect(TeamConnectionRow row);
 

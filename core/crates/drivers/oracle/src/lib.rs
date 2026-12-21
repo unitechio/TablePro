@@ -355,10 +355,9 @@ struct ParsedConnectFields {
     // may read it.
     helper_path: String,
     keep_alive_seconds: u64,
-    // Parsed and carried in the config, but nothing applies them yet:
-    // the driver has no idle-disconnect timer, and transaction control
-    // stays the editor session's own begin/commit either way. They are
-    // kept so a spec written today round-trips when they land.
+    // Parsed and carried in the config, but nothing applies it yet:
+    // the driver has no idle-disconnect timer. It is kept so a spec
+    // written today round-trips when it lands.
     auto_disconnect_seconds: u64,
     transaction_control: String,
 }
@@ -463,7 +462,7 @@ fn parse_spec(encoded: &str) -> Result<ParsedConnectFields, DriverError> {
         .as_deref()
         .map(str::trim)
         .filter(|control| !control.is_empty())
-        .unwrap_or("auto")
+        .unwrap_or("manual")
         .to_ascii_lowercase();
     if !matches!(transaction_control.as_str(), "auto" | "manual") {
         return Err(spec_error(format!(
@@ -866,7 +865,7 @@ mod tests {
         let parsed = parse_connect_fields(Some(&spec_database(r#"{"type":"sid","sid":"XE"}"#)), "hr").unwrap();
         assert_eq!(parsed.sid, "XE");
         assert_eq!(parsed.service_name, "");
-        assert_eq!(parsed.transaction_control, "auto");
+        assert_eq!(parsed.transaction_control, "manual");
 
         let parsed = parse_connect_fields(Some(&spec_database(r#"{"serviceName":"ORCL"}"#)), "hr").unwrap();
         assert_eq!(parsed.service_name, "ORCL");
