@@ -46,6 +46,11 @@ public sealed partial class ResultsPane : UserControl, IResultsView
     private ScriptLog? _log;
     private bool _listing;
 
+    // Whether the statement list beside a script's results shows; the host keeps the choice in settings.
+    public bool ShowsScriptList { get; set; } = true;
+
+    public event EventHandler<bool>? ScriptListVisibilityChanged;
+
     private static readonly TimeSpan SummaryDelay = TimeSpan.FromMilliseconds(150);
 
     // Rows that arrive together, or edits made in a row, are written once.
@@ -1255,7 +1260,11 @@ public sealed partial class ResultsPane : UserControl, IResultsView
     // The grid stays under the JSON view with its rows, selection and edits, so Data finds it as it was left.
     private void ShowResultViews()
     {
-        ScriptList.Visibility = _log is not null && !_showsPlan ? Visibility.Visible : Visibility.Collapsed;
+        ScriptPane.Visibility = _log is not null && !_showsPlan && ShowsScriptList
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ScriptListButton.Visibility = _log is not null ? Visibility.Visible : Visibility.Collapsed;
+        ScriptListButton.IsChecked = ShowsScriptList;
         if (_showsPlan)
         {
             ResultGrid.Visibility = Visibility.Collapsed;
@@ -1273,6 +1282,18 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         _jsonView.Visibility = shown && _showsJson ? Visibility.Visible : Visibility.Collapsed;
         Placeholder.Visibility = shown ? Visibility.Collapsed : Visibility.Visible;
         BottomBar.Visibility = shown && _view == ResultsView.Results ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnScriptPaneClose(object sender, RoutedEventArgs e) => SetScriptListShown(false);
+
+    private void OnScriptListToggled(object sender, RoutedEventArgs e) =>
+        SetScriptListShown(ScriptListButton.IsChecked == true);
+
+    private void SetScriptListShown(bool shown)
+    {
+        ShowsScriptList = shown;
+        ShowResultViews();
+        ScriptListVisibilityChanged?.Invoke(this, shown);
     }
 
     private void OnResultModeChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)

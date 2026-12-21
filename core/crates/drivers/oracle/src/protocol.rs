@@ -65,7 +65,6 @@ pub(crate) struct ConnectConfig {
     pub keep_alive_seconds: u64,
     #[expect(dead_code, reason = "stored from the spec until a mechanism applies it")]
     pub auto_disconnect_seconds: u64,
-    #[expect(dead_code, reason = "stored from the spec until a mechanism applies it")]
     pub transaction_control: String,
 }
 
@@ -1403,6 +1402,7 @@ pub(crate) fn decode_cell(cell: serde_json::Value, type_name: &str) -> Value {
 }
 
 fn decode_text(text: String, type_name: &str) -> Value {
+    let text = repair_mojibake(text);
     let trimmed = text.trim();
     match kind_for(type_name) {
         ColumnKind::Integer(_) | ColumnKind::Decimal { .. } => number_value(trimmed).unwrap_or(Value::Text(text)),
@@ -1425,6 +1425,28 @@ fn decode_text(text: String, type_name: &str) -> Value {
             text,
         })),
         _ => Value::Text(text),
+    }
+}
+
+/// Vietnamese text can arrive as CJK-looking mojibake when UTF-8 bytes were read as UTF-16BE
+/// (an NCHAR form over a UTF-8 payload). Re-encoding to UTF-16BE bytes and reading them as UTF-8
+/// restores it; the repair only fires when that round trip is exact and yields Vietnamese or
+/// plain Latin text, so real CJK data is left alone.
+pub(crate) fn repair_mojibake(text: String) -> String {
+    if !text.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)) {
+        return text;
+    }
+    let bytes: Vec<u8> = text.encode_utf16().flat_map(u16::to_be_bytes).collect();
+    let Ok(restored) = std::str::from_utf8(&bytes).map(|text| text.trim_end_matches('\0')) else {
+        return text;
+    };
+    let vietnamese = restored.chars().any(|c| {
+        matches!(c, 'à'..='ỹ' | 'À'..='Ỹ' | 'đ' | 'Đ')
+    });
+    if vietnamese && !restored.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)) {
+        restored.to_owned()
+    } else {
+        text
     }
 }
 
@@ -1701,5 +1723,20 @@ mod tests {
             decode_cell(serde_json::Value::String("hello".to_owned()), "VARCHAR2(10)"),
             Value::Text("hello".to_owned())
         );
+    }
+
+    #[test]
+    fn vietnamese_mojibake_from_utf16be_misread_is_repaired() {
+        // The bytes of the Vietnamese text read as UTF-16BE, as an NCHAR form over UTF-8 gives.
+        let original = "Biển ngoại giao";
+        let bytes = original.as_bytes();
+        let units: Vec<u16> = bytes
+            .chunks(2)
+            .map(|pair| u16::from_be_bytes([pair[0], *pair.get(1).unwrap_or(&0)]))
+            .collect();
+        let mojibake = String::from_utf16_lossy(&units);
+        assert_eq!(repair_mojibake(mojibake), original);
+        assert_eq!(repair_mojibake("中文名字".to_owned()), "中文名字");
+        assert_eq!(repair_mojibake("Nguyễn Văn A".to_owned()), "Nguyễn Văn A");
     }
 }

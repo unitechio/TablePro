@@ -34,6 +34,10 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
     // Bumped as the catalog is dropped, so a read started before a refresh or a reconnect is not kept.
     private int _catalogGeneration;
     private bool _singleSchema;
+
+    // Every schema the server listed, and the ones the tree shows; the picker ticks them, DataGrip style.
+    private IReadOnlyList<SchemaEntry> _allSchemas = [];
+    private IReadOnlyList<string> _shownSchemas = [];
     private string _failureDetails = string.Empty;
 
     // Set from the Connections page's ER diagram command: the diagram opens once the connect lands.
@@ -491,6 +495,13 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         AddQuery(sql, title ?? NextQueryTitle(), null, _defaultDatabase);
 
     private void OnNewConsoleRequested(object? sender, EventArgs e) => NewQueryTab();
+
+    private async void OnHistoryRequested(object? sender, EventArgs e) =>
+        await ShowHistoryAsync(focus: true).ConfigureAwait(true);
+
+    private void OnSettingsRequested(object? sender, EventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    internal event EventHandler? SettingsRequested;
 
     // A console in one schema: where schemas are the databases it runs there, else in the current one.
     private void NewConsoleIn(string? schema) =>
@@ -1346,8 +1357,9 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
     }
 
     // leaving is a tab moving to another window, which keeps its number there.
+    // DataGrip names a console console_N [data source]; the number still comes from the taken titles.
     private string NextQueryTitle(QueryTabView? leaving = null) =>
-        QueryTitles.Next(TakenQueryTitles(leaving), Strings.Get("QueryTabTitle"));
+        QueryTitles.Next(TakenQueryTitles(leaving), Strings.Get("QueryTabTitle") + $" [{_connection.Name}]");
 
     // Every window of the session counts, and a typed name still holds the number it hides, so no two tabs read alike.
     private HashSet<string> TakenQueryTitles(QueryTabView? leaving = null)
@@ -1443,6 +1455,8 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             query.CanSaveQuery = CanShowSavedQueries;
             query.SaveQueryRequested += OnSaveQueryRequested;
             query.NewConsoleRequested += OnNewConsoleRequested;
+            query.HistoryRequested += OnHistoryRequested;
+            query.SettingsRequested += OnSettingsRequested;
             query.OpenFilesRequested += OnOpenFilesRequested;
             query.FileSaved += OnFileSaved;
             query.RunEnded += OnRunEnded;
@@ -1536,6 +1550,8 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             query.HistoryRecorded -= OnHistoryRecorded;
             query.SaveQueryRequested -= OnSaveQueryRequested;
             query.NewConsoleRequested -= OnNewConsoleRequested;
+            query.HistoryRequested -= OnHistoryRequested;
+            query.SettingsRequested -= OnSettingsRequested;
             query.OpenFilesRequested -= OnOpenFilesRequested;
             query.FileSaved -= OnFileSaved;
             query.RunEnded -= OnRunEnded;
@@ -2309,11 +2325,27 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
                 ? await session.RefreshSchemasAsync(loading.Token).ConfigureAwait(true)
                 : await session.GetSchemasAsync(loading.Token).ConfigureAwait(true);
             loading.Token.ThrowIfCancellationRequested();
-            var shown = schemas.Where(schema => !schema.IsSystem).ToList();
-            if (shown.Count == 0)
+            var listed = schemas.Where(schema => !schema.IsSystem).ToList();
+            if (listed.Count == 0)
             {
-                shown = [.. schemas];
+                listed = [.. schemas];
             }
+
+            _allSchemas = listed;
+            // A large database hides its schemas until they are ticked, as DataGrip does; the default
+            // schema alone shows first, then exactly the saved choice for this connection.
+            var savedSchemas = _workbench.Settings.ShownSchemas.TryGetValue(FilterConnection, out var saved)
+                ? saved
+                : null;
+            var shownNames = SchemaVisibility.Shown(
+                listed.Select(schema => schema.Name).ToList(),
+                listed.FirstOrDefault(schema => schema.IsDefault)?.Name,
+                savedSchemas);
+            _shownSchemas = shownNames;
+            var shown = listed
+                .Where(schema => shownNames.Contains(schema.Name, StringComparer.OrdinalIgnoreCase))
+                .ToList();
+            ShowDatabase();
 
             if (!refresh)
             {
@@ -2323,7 +2355,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             var wasSingleSchema = _singleSchema;
             var listedSchema = Objects.FirstOrDefault()?.Schema;
             ClearRows(Objects);
-            _singleSchema = shown.Count <= 1;
+            _singleSchema = shown.Count <= 1 && listed.Count <= 1;
             if (_singleSchema)
             {
                 var objects = refresh
@@ -3092,7 +3124,9 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
 
         var current = CurrentDatabase;
         DatabaseButton.Visibility = Visibility.Visible;
-        DatabaseButtonText.Text = current ?? Strings.Get("DatabaseNone");
+        DatabaseButtonText.Text = session.Layout == DatabaseLayout.AsSchemas && _allSchemas.Count > 1
+            ? $"{current ?? Strings.Get("DatabaseNone")}  ·  {Strings.Format("SchemaPickerCount", _shownSchemas.Count, _allSchemas.Count)}"
+            : current ?? Strings.Get("DatabaseNone");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
             DatabaseButton, Strings.Format("DatabaseButtonName", current ?? Strings.Get("DatabaseNone")));
         if (current is null)
@@ -3120,7 +3154,179 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         }
     }
 
-    private async void OnDatabaseButtonClick(object sender, RoutedEventArgs e) => await ShowDatabaseMenuAsync();
+    // The eye on a schema row hides it at once and saves the choice; the picker ticks it back.
+    private async void OnSchemaEyeClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string schema })
+        {
+            return;
+        }
+
+        var picked = _shownSchemas
+            .Where(name => !string.Equals(name, schema, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (picked.Count == 0)
+        {
+            return;
+        }
+
+        _workbench.UpdateSettings(settings =>
+        {
+            var map = new ShownSchemaMap(settings.ShownSchemas)
+            {
+                [FilterConnection] = picked,
+            };
+            return settings with { ShownSchemas = map };
+        });
+        await LoadTreeAsync(refresh: true).ConfigureAwait(true);
+    }
+
+    private async void OnDatabaseButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (_session is { Layout: DatabaseLayout.AsSchemas })
+        {
+            await ShowSchemaPickerAsync().ConfigureAwait(true);
+            return;
+        }
+
+        await ShowDatabaseMenuAsync().ConfigureAwait(true);
+    }
+
+    // DataGrip's schema picker: tick the schemas the tree shows, Enter or a click outside applies.
+    private async Task ShowSchemaPickerAsync()
+    {
+        if (_session is not { } session)
+        {
+            return;
+        }
+
+        if (_allSchemas.Count == 0)
+        {
+            try
+            {
+                var schemas = await session.GetSchemasAsync().ConfigureAwait(true);
+                _allSchemas = schemas.Where(schema => !schema.IsSystem).ToList();
+                if (_allSchemas.Count == 0)
+                {
+                    _allSchemas = schemas;
+                }
+            }
+            catch (TableProException exception)
+            {
+                ShowListMessage(Strings.Error(exception.Error));
+                return;
+            }
+        }
+
+        var defaultSchema = _allSchemas.FirstOrDefault(schema => schema.IsDefault)?.Name;
+        var ticked = new HashSet<string>(_shownSchemas, StringComparer.OrdinalIgnoreCase);
+        var boxes = new Dictionary<string, CheckBox>(StringComparer.OrdinalIgnoreCase);
+        var list = new StackPanel { Spacing = 2 };
+        var allBox = new CheckBox { Content = Strings.Get("SchemaPickerAll") };
+        list.Children.Add(allBox);
+        if (defaultSchema is not null)
+        {
+            var defaultBox = new CheckBox
+            {
+                Content = Strings.Format("SchemaPickerDefault", defaultSchema),
+                IsChecked = ticked.Contains(defaultSchema),
+            };
+            boxes[defaultSchema] = defaultBox;
+            list.Children.Add(defaultBox);
+        }
+
+        var pattern = new TextBox { PlaceholderText = Strings.Get("SchemaPickerPattern") };
+        list.Children.Add(pattern);
+        foreach (var schema in _allSchemas)
+        {
+            if (boxes.ContainsKey(schema.Name))
+            {
+                continue;
+            }
+
+            var box = new CheckBox
+            {
+                Content = schema.Name + (schema.Name == defaultSchema ? "  (Default schema)" : string.Empty),
+                IsChecked = ticked.Contains(schema.Name),
+            };
+            boxes[schema.Name] = box;
+            list.Children.Add(box);
+        }
+
+        allBox.IsChecked = boxes.Values.All(box => box.IsChecked == true);
+        allBox.Click += (_, _) =>
+        {
+            foreach (var box in boxes.Values)
+            {
+                box.IsChecked = allBox.IsChecked;
+            }
+        };
+        pattern.KeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Enter)
+            {
+                return;
+            }
+
+            foreach (var (name, box) in boxes)
+            {
+                if (SchemaVisibility.MatchesPattern(name, pattern.Text))
+                {
+                    box.IsChecked = true;
+                }
+            }
+        };
+
+        var panel = new StackPanel { Spacing = 8, Width = 320 };
+        panel.Children.Add(new ScrollViewer
+        {
+            MaxHeight = 420,
+            Content = list,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = Strings.Get("SchemaPickerHint"),
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var flyout = new Flyout { Content = panel, Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        var applied = false;
+        flyout.Closed += async (_, _) =>
+        {
+            if (applied)
+            {
+                return;
+            }
+
+            applied = true;
+            var picked = boxes
+                .Where(pair => pair.Value.IsChecked == true)
+                .Select(pair => pair.Key)
+                .ToList();
+            if (picked.Count == 0 && defaultSchema is not null)
+            {
+                picked = [defaultSchema];
+            }
+
+            _workbench.UpdateSettings(settings =>
+            {
+                var map = new ShownSchemaMap(settings.ShownSchemas)
+                {
+                    [FilterConnection] = picked,
+                };
+                return settings with { ShownSchemas = map };
+            });
+            if (_defaultDatabase is not null
+                && !picked.Contains(_defaultDatabase, StringComparer.OrdinalIgnoreCase))
+            {
+                _defaultDatabase = null;
+            }
+
+            await LoadTreeAsync(refresh: true).ConfigureAwait(true);
+        };
+        flyout.ShowAt(DatabaseButton);
+    }
 
     // Read from the server each time, so a database made or dropped since is there, the user's first, then the engine's.
     private async Task ShowDatabaseMenuAsync()

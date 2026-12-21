@@ -21,6 +21,11 @@
                     <Color x:Key="ConnectionColor_pink">#BF0077</Color>
                     <Color x:Key="ConnectionColor_purple">#744DA9</Color>
                     <Color x:Key="ConnectionColor_slate">#56606B</Color>
+                    <!-- Layered chrome, as DataGrip separates toolbars from the editor by shade. -->
+                    <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#F2F2F2" />
+                    <SolidColorBrush x:Key="ToolbarBorderBrush" Color="#D6D6D6" />
+                    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#F7F7F7" />
+                    <SolidColorBrush x:Key="TabBarBackgroundBrush" Color="#ECECEC" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <Color x:Key="ConnectionColor_blue">#60CDFF</Color>
@@ -32,6 +37,11 @@
                     <Color x:Key="ConnectionColor_pink">#FF8CCE</Color>
                     <Color x:Key="ConnectionColor_purple">#C2A8FF</Color>
                     <Color x:Key="ConnectionColor_slate">#A9B4BF</Color>
+                    <!-- DataGrip Dark layering: toolbar #2B2D30 over editor #1E1F22, divider #393B40. -->
+                    <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#2B2D30" />
+                    <SolidColorBrush x:Key="ToolbarBorderBrush" Color="#393B40" />
+                    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#26282C" />
+                    <SolidColorBrush x:Key="TabBarBackgroundBrush" Color="#2B2D30" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <!-- Object trees sit at DataGrip's density: more rows on screen, still a full click target. -->

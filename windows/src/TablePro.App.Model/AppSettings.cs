@@ -109,6 +109,13 @@ public sealed record AppSettings
     // Oracle keywords from completion and Format Query in uppercase, as DataGrip writes them.
     public bool OracleUppercaseKeywords { get; set; } = true;
 
+    // The statement list beside a script's results; closing it keeps it closed, as DataGrip's Output pane does.
+    public bool ShowScriptResultsList { get; set; } = true;
+
+    // Schemas shown in the object tree per connection key; absent means only the default schema shows,
+    // as DataGrip hides the rest of a large database until they are ticked.
+    public ShownSchemaMap ShownSchemas { get; set; } = [];
+
     // Vim's modes and keys in the SQL editor, off as on macOS.
     public bool VimMode { get; set; }
 
@@ -349,6 +356,7 @@ public sealed record AppSettings
         LicenseAskDays = LicenseAskDays ?? new LicenseAskDayList(),
         UsageDaysAtLastAsk = Math.Max(0, UsageDaysAtLastAsk),
         CompletedQueries = Math.Max(0, CompletedQueries),
+        ShownSchemas = SchemaVisibility.Normalize(ShownSchemas),
         Sync = (Sync ?? new SyncSettings()).Normalized(),
     };
 }

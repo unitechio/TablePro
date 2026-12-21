@@ -4,12 +4,14 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using TablePro.DataGrid.Automation;
 using TablePro.DataGrid.Model;
 using TablePro.Graphics;
 using Windows.Foundation;
+using Windows.System;
 using TerraFX.Interop.DirectX;
 using TerraFX.Interop.Windows;
 using Windows.UI.ViewManagement;
@@ -171,9 +173,9 @@ public sealed partial class DataGridView : UserControl, IGridWindow
             LeftHeader = _frozenContent,
             TopLeftHeader = _corner,
             HorizontalScrollMode = ScrollMode.Enabled,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Visible,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollMode = ScrollMode.Enabled,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             ZoomMode = ZoomMode.Disabled,
             IsTabStop = false,
             Background = Brushes.Background,
@@ -182,6 +184,9 @@ public sealed partial class DataGridView : UserControl, IGridWindow
             VerticalAnchorRatio = double.NaN,
         };
         _scroller.ViewChanging += (_, e) => FollowScroller(e.NextView.HorizontalOffset, e.NextView.VerticalOffset);
+        // Shift+wheel and a trackpad's horizontal delta scroll sideways, as DataGrip's grid does;
+        // a plain wheel keeps the ScrollViewer's own vertical scrolling.
+        _scroller.PointerWheelChanged += OnPointerWheelChanged;
         _scroller.ViewChanged += (_, _) => FollowScroller(_scroller.HorizontalOffset, _scroller.VerticalOffset);
         _scroller.SizeChanged += (_, _) => MeasureInsets();
         _header.SizeChanged += (_, _) => MeasureInsets();
@@ -199,6 +204,24 @@ public sealed partial class DataGridView : UserControl, IGridWindow
         Unloaded += OnUnloaded;
         ActualThemeChanged += (_, _) => RefreshTheme();
         InitializeInput();
+    }
+
+    private void OnPointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(_scroller);
+        var horizontal = point.Properties.IsHorizontalMouseWheel
+            || (e.KeyModifiers & VirtualKeyModifiers.Shift) != 0;
+        if (!horizontal)
+        {
+            return;
+        }
+
+        var delta = point.Properties.MouseWheelDelta / 120.0;
+        var step = delta * 120 * (point.Properties.IsHorizontalMouseWheel ? 1 : -1);
+        var target = Math.Clamp(
+            _scroller.HorizontalOffset + step, 0, Math.Max(0, _scroller.ScrollableWidth));
+        _scroller.ChangeView(target, null, null, disableAnimation: true);
+        e.Handled = true;
     }
 
     // For the app's startup, so the first non-Latin cell finds its fallback fonts loaded even in the first grid.

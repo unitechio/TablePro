@@ -52,6 +52,10 @@ public sealed partial class ObjectNode : INotifyPropertyChanged
 
     public string? Schema { get; set; }
 
+    // Schema rows carry an eye that hides the schema, as DataGrip's explorer toggles one in place.
+    public Visibility EyeVisibility =>
+        Kind == ObjectNodeKind.Schema ? Visibility.Visible : Visibility.Collapsed;
+
     public ObjectEntry? Entry { get; set; }
 
     // The table a structure row belongs to.

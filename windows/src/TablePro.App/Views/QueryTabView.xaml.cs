@@ -64,6 +64,9 @@ public sealed partial class QueryTabView
         InitializeComponent();
         DisplaySettings.FollowKeys(this, ShowKeys);
         Results.ShowsEdits = true;
+        Results.ShowsScriptList = workbench.Settings.ShowScriptResultsList;
+        Results.ScriptListVisibilityChanged += (_, shown) =>
+            workbench.UpdateSettings(settings => settings with { ShowScriptResultsList = shown });
         var grid = Results.GridView;
         SqlText.Text = onDisk?.Text ?? sql ?? string.Empty;
         SqlText.Lexer = new CoreSqlLexer(Grammars.For(engineId));
@@ -176,6 +179,10 @@ public sealed partial class QueryTabView
 
     // The toolbar's New console; the workspace opens another query tab beside this one.
     internal event EventHandler? NewConsoleRequested;
+
+    internal event EventHandler? HistoryRequested;
+
+    internal event EventHandler? SettingsRequested;
 
     // Explain, Review or Optimize with AI on the editor's menu, or Fix with AI on a refused run; the workspace asks.
     internal event EventHandler<AssistantRequest>? AssistantRequested;
@@ -833,7 +840,9 @@ public sealed partial class QueryTabView
             TransactionState.Unknown => "TxUnknown",
             _ => "TxIdle",
         });
-        TxButton.Label = Strings.Format("TxLabel", word);
+        TxButton.Label = _share.Session.EngineId == "oracle" && !WorkspaceNotices.Holds(state)
+            ? Strings.Get("TxManualLabel")
+            : Strings.Format("TxLabel", word);
         AutomationProperties.SetName(TxButton, TxButton.Label);
         var held = WorkspaceNotices.Holds(state);
         CommitToolbarButton.Visibility = held && canCommit ? Visibility.Visible : Visibility.Collapsed;
@@ -868,6 +877,23 @@ public sealed partial class QueryTabView
             menu.Items.Add(new MenuFlyoutItem { Text = Strings.Get("TxMenuNone"), IsEnabled = false });
         }
 
+        if (_share.Session.EngineId == "oracle")
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(new RadioMenuFlyoutItem
+            {
+                Text = Strings.Get("TxMenuManual"),
+                GroupName = "TxMode",
+                IsChecked = true,
+            });
+            menu.Items.Add(new RadioMenuFlyoutItem
+            {
+                Text = Strings.Get("TxMenuAuto"),
+                GroupName = "TxMode",
+                IsEnabled = false,
+            });
+        }
+
         menu.ShowAt(TxButton.IsInOverflow ? Commands : TxButton);
     }
 
@@ -892,6 +918,22 @@ public sealed partial class QueryTabView
 
     private void OnNewConsole(object sender, RoutedEventArgs e) =>
         NewConsoleRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnHistoryToolbar(object sender, RoutedEventArgs e) =>
+        HistoryRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnConsoleSettings(object sender, RoutedEventArgs e) =>
+        SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    // DataGrip's Playground switcher: a fresh console, or this console's SQL in a new one.
+    private void OnPlayground(object sender, RoutedEventArgs e)
+    {
+        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        var fresh = new MenuFlyoutItem { Text = Strings.Get("PlaygroundNew"), Icon = new SymbolIcon(Symbol.Add) };
+        fresh.Click += OnNewConsole;
+        menu.Items.Add(fresh);
+        menu.ShowAt(PlaygroundButton.IsInOverflow ? Commands : PlaygroundButton);
+    }
 
     private async void OnCommit(object sender, RoutedEventArgs e) => await _model.CommitAsync().ConfigureAwait(true);
 

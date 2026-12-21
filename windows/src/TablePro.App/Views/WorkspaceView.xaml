@@ -62,7 +62,8 @@
 
             <Grid
                 x:Name="ObjectsPane"
-                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                Background="{ThemeResource SidebarBackgroundBrush}"
+                BorderBrush="{ThemeResource ToolbarBorderBrush}"
                 BorderThickness="0,0,1,0"
                 SizeChanged="OnObjectsPaneSizeChanged">
                 <Grid.RowDefinitions>
@@ -142,6 +143,18 @@
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Text="{x:Bind Detail}"
                                         VerticalAlignment="Center" />
+                                    <Button
+                                        x:Uid="SchemaEyeButton"
+                                        AutomationProperties.AutomationId="SchemaEyeButton"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Padding="4,0"
+                                        Click="OnSchemaEyeClick"
+                                        Tag="{x:Bind Schema}"
+                                        VerticalAlignment="Center"
+                                        Visibility="{x:Bind EyeVisibility}">
+                                        <FontIcon FontSize="14" Glyph="&#xE890;" />
+                                    </Button>
                                     <!-- A change held until Save, as the Mac's sidebar marks one. -->
                                     <FontIcon
                                         FontSize="12"
@@ -295,6 +308,7 @@
                     TabTearOutRequested="OnTabTearOutRequested"
                     TabTearOutWindowRequested="OnTabTearOutWindowRequested"
                     TabWidthMode="Equal"
+                    Background="{ThemeResource TabBarBackgroundBrush}"
                     VerticalAlignment="Stretch" />
             </Grid>
 

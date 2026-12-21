@@ -51,6 +51,9 @@
             x:Name="Commands"
             x:Uid="QueryCommands"
             AutomationProperties.AutomationId="QueryCommands"
+            Background="{ThemeResource ToolbarBackgroundBrush}"
+            BorderBrush="{ThemeResource ToolbarBorderBrush}"
+            BorderThickness="0,0,0,1"
             DefaultLabelPosition="Right"
             IsDynamicOverflowEnabled="True"
             VerticalContentAlignment="Center">
@@ -95,7 +98,14 @@
                 </StackPanel>
             </CommandBar.Content>
             <AppBarButton x:Uid="RunButton" x:Name="RunButton" AutomationProperties.AutomationId="RunButton" Icon="Play" Click="OnRun" />
+            <!-- No PL/SQL debugger backend yet; shown disabled with its reason, as DataGrip places it. -->
+            <AppBarButton x:Uid="DebugButton" x:Name="DebugButton" AutomationProperties.AutomationId="DebugButton" IsEnabled="False">
+                <AppBarButton.Icon><FontIcon Glyph="&#xEBE8;" /></AppBarButton.Icon>
+            </AppBarButton>
             <AppBarButton x:Uid="StopButton" x:Name="StopButton" AutomationProperties.AutomationId="StopButton" Icon="Stop" IsEnabled="False" Click="OnStop" />
+            <AppBarButton x:Uid="HistoryToolbarButton" x:Name="HistoryToolbarButton" AutomationProperties.AutomationId="HistoryToolbarButton" Click="OnHistoryToolbar">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE81C;" /></AppBarButton.Icon>
+            </AppBarButton>
             <!-- The engine's EXPLAIN variants; hidden where it has none, its menu is set in code. -->
             <AppBarButton x:Uid="ExplainButton" x:Name="ExplainButton" AutomationProperties.AutomationId="ExplainButton" Click="OnExplain" Visibility="Collapsed">
                 <AppBarButton.Icon><FontIcon Glyph="&#xE9D9;" /></AppBarButton.Icon>
@@ -115,7 +125,15 @@
                 Visibility="Collapsed">
                 <AppBarButton.Icon><FontIcon Glyph="&#xE1D3;" /></AppBarButton.Icon>
             </AppBarButton>
+            <AppBarButton x:Uid="ConsoleSettingsButton" x:Name="ConsoleSettingsButton" AutomationProperties.AutomationId="ConsoleSettingsButton" Icon="Setting" Click="OnConsoleSettings" />
+            <!-- Services needs a services backend; disabled with its reason rather than a dead click. -->
+            <AppBarButton x:Uid="ServicesButton" x:Name="ServicesButton" AutomationProperties.AutomationId="ServicesButton" IsEnabled="False">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE713;" /></AppBarButton.Icon>
+            </AppBarButton>
             <AppBarButton x:Uid="ExportTableButton" x:Name="ExportButton" AutomationProperties.AutomationId="ResultExportButton" Icon="Download" Click="OnExport" />
+            <AppBarButton x:Uid="PlaygroundButton" x:Name="PlaygroundButton" AutomationProperties.AutomationId="PlaygroundButton" Click="OnPlayground">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE756;" /></AppBarButton.Icon>
+            </AppBarButton>
             <AppBarButton x:Uid="NewConsoleButton" x:Name="NewConsoleButton" AutomationProperties.AutomationId="NewConsoleButton" Icon="Add" Click="OnNewConsole" />
             <!-- Shown while the result's rows edit, as a table tab's; Ctrl+S in the grid saves them. -->
             <AppBarSeparator x:Name="EditSeparator" Visibility="Collapsed" />

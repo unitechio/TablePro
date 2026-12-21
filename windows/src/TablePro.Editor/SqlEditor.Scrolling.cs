@@ -180,10 +180,12 @@ public sealed partial class SqlEditor
             _verticalBar.SmallChange = lineHeight;
             _verticalBar.LargeChange = Math.Max(lineHeight, ViewHeight - lineHeight);
             _verticalBar.Value = _scrollY;
-            _horizontalBar.Visibility = _wordWrap ? Visibility.Collapsed : Visibility.Visible;
             var textWidth = Math.Max(1, ViewWidth - TextLeft);
             _horizontalBar.Minimum = 0;
             _horizontalBar.Maximum = _wordWrap ? 0 : Math.Max(0, _widest + _layouts.CharWidth * 4 - textWidth);
+            // Only a line wider than the view earns the bar; an always-on track reads as a second
+            // scrollbar stacked over the results grid below.
+            _horizontalBar.Visibility = _horizontalBar.Maximum > 0 ? Visibility.Visible : Visibility.Collapsed;
             _horizontalBar.ViewportSize = textWidth;
             _horizontalBar.SmallChange = _layouts.CharWidth * 4;
             _horizontalBar.LargeChange = textWidth;

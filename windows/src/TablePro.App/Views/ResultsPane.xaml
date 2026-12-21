@@ -24,7 +24,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+    <Grid BorderBrush="{ThemeResource ToolbarBorderBrush}" BorderThickness="0,1,0,0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -71,18 +71,48 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Run All lists a line per result of each statement, and the line picked shows beside it. -->
-            <ListView
-                x:Name="ScriptList"
-                x:Uid="ScriptResults"
+            <!-- Run All lists a line per result of each statement, and the line picked shows beside it.
+                 The header closes the list, as DataGrip's Output pane closes; the bottom bar reopens it. -->
+            <Grid
+                x:Name="ScriptPane"
                 Grid.RowSpan="3"
                 Width="320"
-                AutomationProperties.AutomationId="ScriptResults"
-                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                Background="{ThemeResource SidebarBackgroundBrush}"
+                BorderBrush="{ThemeResource ToolbarBorderBrush}"
                 BorderThickness="0,0,1,0"
-                SelectionChanged="OnScriptLinePicked"
-                SelectionMode="Single"
-                Visibility="Collapsed" />
+                Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Margin="8,4,4,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        x:Uid="ScriptResultsHeader"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource CaptionTextBlockStyle}" />
+                    <Button
+                        x:Name="ScriptPaneClose"
+                        x:Uid="ScriptResultsClose"
+                        Grid.Column="1"
+                        AutomationProperties.AutomationId="ScriptResultsClose"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnScriptPaneClose">
+                        <SymbolIcon Symbol="Cancel" />
+                    </Button>
+                </Grid>
+                <ListView
+                    x:Name="ScriptList"
+                    x:Uid="ScriptResults"
+                    Grid.Row="1"
+                    AutomationProperties.AutomationId="ScriptResults"
+                    SelectionChanged="OnScriptLinePicked"
+                    SelectionMode="Single" />
+            </Grid>
 
             <!-- Only a run with more than one result set has one to pick. -->
             <ComboBox
@@ -136,7 +166,8 @@
             x:Name="BottomBar"
             Grid.Row="3"
             Padding="4,0,8,0"
-            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            Background="{ThemeResource ToolbarBackgroundBrush}"
+            BorderBrush="{ThemeResource ToolbarBorderBrush}"
             BorderThickness="0,1,0,0"
             Visibility="Collapsed">
             <Grid.ColumnDefinitions>
@@ -159,6 +190,15 @@
             </SelectorBar>
             <!-- The result turned on its side, one row as a record, one cell whole, the selection's figures. -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+                <ToggleButton
+                    x:Name="ScriptListButton"
+                    x:Uid="ScriptListButton"
+                    AutomationProperties.AutomationId="ScriptListButton"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    FontSize="12"
+                    Click="OnScriptListToggled"
+                    Visibility="Collapsed" />
                 <ToggleButton
                     x:Name="TransposeButton"
                     x:Uid="TransposeButton"

@@ -1188,7 +1188,7 @@
     <value>Couldn't connect to {0}</value>
   </data>
   <data name="QueryTabTitle" xml:space="preserve">
-    <value>Query {0}</value>
+    <value>console_{0}</value>
   </data>
   <data name="Folder_Tables" xml:space="preserve">
     <value>Tables</value>
@@ -12892,5 +12892,68 @@ User: {4}</value>
   </data>
   <data name="QueryDatabaseButtonTip" xml:space="preserve">
     <value>The database this tab runs in</value>
+  </data>
+  <data name="ScriptResultsHeader.Text" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="ScriptResultsClose.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Hide the statement list</value>
+  </data>
+  <data name="ScriptListButton.Content" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="ScriptListButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show or hide the statement list</value>
+  </data>
+  <data name="SchemaPickerAll" xml:space="preserve">
+    <value>All schemas</value>
+  </data>
+  <data name="SchemaPickerDefault" xml:space="preserve">
+    <value>Default schema ({0})</value>
+  </data>
+  <data name="SchemaPickerPattern" xml:space="preserve">
+    <value>add pattern</value>
+  </data>
+  <data name="SchemaPickerHint" xml:space="preserve">
+    <value>Press Enter or click outside the list to apply</value>
+  </data>
+  <data name="SchemaPickerCount" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="DebugButton.Label" xml:space="preserve">
+    <value>Debug</value>
+  </data>
+  <data name="DebugButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>PL/SQL debugger is not available yet</value>
+  </data>
+  <data name="HistoryToolbarButton.Label" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="ConsoleSettingsButton.Label" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="ServicesButton.Label" xml:space="preserve">
+    <value>Services</value>
+  </data>
+  <data name="ServicesButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Services panel is not available yet</value>
+  </data>
+  <data name="PlaygroundButton.Label" xml:space="preserve">
+    <value>Playground</value>
+  </data>
+  <data name="PlaygroundNew" xml:space="preserve">
+    <value>New Playground console</value>
+  </data>
+  <data name="TxManualLabel" xml:space="preserve">
+    <value>Tx: Manual</value>
+  </data>
+  <data name="TxMenuManual" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="TxMenuAuto" xml:space="preserve">
+    <value>Auto (set in connection options)</value>
+  </data>
+  <data name="SchemaEyeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Hide this schema</value>
   </data>
 </root>

@@ -372,6 +372,12 @@ impl Connection for OracleConnection {
         Ok(catalog::map_schemas(rows, &self.current_schema))
     }
 
+    // Oracle lays databases out as schemas, so the database picker lists the schemas themselves;
+    // without this the picker answered "unsupported" on a connected Oracle session.
+    async fn list_databases(&self, options: CallOptions) -> Result<Vec<SchemaInfo>, DriverError> {
+        self.list_schemas(options).await
+    }
+
     async fn list_objects(&self, scope: &ObjectScope, options: CallOptions) -> Result<Vec<ObjectInfo>, DriverError> {
         let schema = match scope {
             ObjectScope::DefaultSchema => Some(self.current_schema.as_str()),

@@ -1308,6 +1308,7 @@ public sealed partial class MainWindow : Window, IShell, IWorkspaceHost
         open.View.CommandsChanged += (_, _) => UpdateCommands();
         open.View.SessionChanged += (_, _) => SessionChanged();
         open.View.EditRequested += async (_, _) => await EditAsync(open);
+        open.View.SettingsRequested += (_, _) => ShowSettings();
         open.View.DatabaseRequested += (_, database) => OpenDatabase(open, database);
         open.View.FileUsed += (_, path) => _workbench.UseFile(path);
         open.View.OpenFilesRequested += async (_, paths) =>
