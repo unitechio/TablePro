@@ -50,7 +50,7 @@ public sealed partial class ResultsPane
     }
 
     // A grid shows rows to search or colour.
-    internal bool CanFind => _picked is not null && ShowsGrid;
+    internal bool CanFind => _picked is not null && ShowsGrid && !ViewTransformed;
 
     internal bool IsFindOpen => _findBar.IsOpen;
 
@@ -223,7 +223,7 @@ public sealed partial class ResultsPane
         var columns = RuleColumns;
         var column = DataColumn(ResultGrid.FocusedColumn);
         var value = CanViewValue && column < columns.Count && ResultGrid.Data is { } data
-            ? CellValue.Read(data, ShownSet, ResultGrid.FocusedRow, ResultGrid.FocusedColumn, 1_000, 1)
+            ? CellValue.Read(data, ViewTransformed ? null : ShownSet, ResultGrid.FocusedRow, ResultGrid.FocusedColumn, 1_000, 1)
             : null;
         if (value is null || column < 0 || column >= columns.Count)
         {

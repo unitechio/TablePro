@@ -113,6 +113,7 @@ public sealed partial class QueryTabView
         Results.MessagesBox.GotFocus += (_, _) => _target = EditTarget.Messages;
         Results.JsonTextBox.GotFocus += (_, _) => _target = EditTarget.Messages;
         grid.ContextRequested += OnGridContextRequested;
+        Results.ViewTransformChanged += (_, _) => UpdateEditing();
         grid.CellEditStarting += OnCellEditStarting;
         grid.CellEditCommitting += OnCellEditCommitting;
         grid.DeleteRequested += (_, _) => DeleteRows();
@@ -791,6 +792,7 @@ public sealed partial class QueryTabView
         {
             // A header's menu holds what is the whole grid's, not a cell's.
             var header = new MenuFlyout();
+            header.Items.Add(GridMenus.CopyColumnName(grid, grid.HeaderColumnOf(args.OriginalSource)));
             header.Items.Add(GridMenus.WrapText(this));
             GridMenus.Show(header, grid, args);
             return;
@@ -805,12 +807,12 @@ public sealed partial class QueryTabView
         }
 
         GridMenus.AddCopies(menu, grid, _rows);
-        if (_model.EditsResult)
+        if (_model.EditsResult && !Results.ViewTransformed)
         {
             menu.Items.Add(GridMenus.Paste(_rows));
         }
 
-        menu.Items.Add(GridMenus.ViewValue(Results));
+        GridMenus.AddViewItems(menu, Results);
         menu.Items.Add(Results.HighlightMenu());
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(GridMenus.Item("GridMenuExport", finished, () => ExportRequested?.Invoke(this, EventArgs.Empty)));
@@ -825,29 +827,81 @@ public sealed partial class QueryTabView
     // As a table tab's menu: a row marked for delete offers only to keep it, as macOS does.
     private void AddEditItems(MenuFlyout menu, int row, int column)
     {
-        if (Results.GridView.RowCount > 0 && _model.IsDeleted(row))
+        var canEditCell = _model.CanEditResult && !Results.ViewTransformed && Results.GridView.RowCount > 0;
+        if (Results.GridView.RowCount > 0 && !Results.ViewTransformed && _model.IsDeleted(row))
         {
             menu.Items.Add(GridMenus.Item(
                 "GridMenuUndoDelete", _model.CanEditResult, () => ShowRefusal(_model.RestoreRows(SelectedRows()))));
         }
         else
         {
+            menu.Items.Add(GridMenus.Item(
+                "GridMenuEdit", canEditCell, () => Results.GridView.BeginEdit()));
+            menu.Items.Add(GridMenus.Item(
+                "GridMenuEditValue", canEditCell,
+                async () => await EditValueAsync(row, column).ConfigureAwait(true)));
             var setValue = new MenuFlyoutSubItem
             {
                 Text = Strings.Get("GridMenuSetValue"),
-                IsEnabled = _model.CanEditResult,
+                IsEnabled = canEditCell,
             };
             setValue.Items.Add(ValueItem("GridMenuEmpty", row, column, CellValueKind.Empty));
             setValue.Items.Add(ValueItem("GridMenuNull", row, column, CellValueKind.Null));
             setValue.Items.Add(ValueItem("GridMenuDefault", row, column, CellValueKind.Default));
+            setValue.Items.Add(new MenuFlyoutSeparator());
+            setValue.Items.Add(GridMenus.Item("GridMenuNow", canEditCell, () => SetCellText(row, column, NowText())));
+            setValue.Items.Add(GridMenus.Item(
+                "GridMenuLoadFile", canEditCell,
+                async () => await LoadFileIntoCellAsync(row, column).ConfigureAwait(true)));
             menu.Items.Add(setValue);
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(GridMenus.Item("GridMenuAddRow", _model.CanEditResult, AddRow));
+            menu.Items.Add(GridMenus.Item("GridMenuAddRow", CanAddRow, AddRow));
             menu.Items.Add(GridMenus.Item("GridMenuDuplicate", CanChangeRows, DuplicateRows));
             menu.Items.Add(GridMenus.Item("GridMenuDelete", CanChangeRows, DeleteRows));
         }
 
+        menu.Items.Add(GridMenus.Revert(
+            _model.CanUndoRows, _model.UndoRows, _model.CanDiscardRows, () => _model.DiscardRowsAsync()));
         menu.Items.Add(new MenuFlyoutSeparator());
+    }
+
+    // NOW as the value itself, read by the core as a typed timestamp when the change saves.
+    private static string NowText() =>
+        DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+
+    private void SetCellText(int row, int column, string text) =>
+        ShowRefusal(_model.CommitEdit(row, column, text));
+
+    private async Task EditValueAsync(int row, int column)
+    {
+        if (_model.StartEdit(row, column, out var text) is { } refusal)
+        {
+            ShowRefusal(refusal);
+            return;
+        }
+
+        var name = column < Results.Columns.Count ? Results.Columns[column].Name : string.Empty;
+        await CellValueEditor.ShowAsync(
+            this,
+            Strings.Format("ValueEditorTitle", name),
+            text,
+            value => _model.CommitEdit(row, column, value) is { } failed
+                ? RefusalText(failed) ?? Strings.Get("EditCellReadOnly")
+                : null).ConfigureAwait(true);
+        UpdateEditing();
+    }
+
+    private async Task LoadFileIntoCellAsync(int row, int column)
+    {
+        var (text, error) = await CellValueEditor.LoadTextFileAsync(this).ConfigureAwait(true);
+        if (error is not null)
+        {
+            Results.ShowNotice(error);
+        }
+        else if (text is not null)
+        {
+            SetCellText(row, column, text);
+        }
     }
 
     private MenuFlyoutItem ValueItem(string text, int row, int column, CellValueKind kind) =>
@@ -858,10 +912,10 @@ public sealed partial class QueryTabView
 
     public bool CanPreviewRows => _model.CanPreviewRows;
 
-    public bool CanAddRow => _model.CanEditResult;
+    public bool CanAddRow => _model.CanEditResult && !Results.ViewTransformed;
 
     // Duplicate and Delete act on the rows the selection touches.
-    public bool CanChangeRows => _model.CanEditResult && Results.GridView.RowCount > 0;
+    public bool CanChangeRows => _model.CanEditResult && !Results.ViewTransformed && Results.GridView.RowCount > 0;
 
     public Task DiscardRowsAsync() => _model.DiscardRowsAsync();
 
@@ -870,6 +924,11 @@ public sealed partial class QueryTabView
     // The open edit is kept first, and the new row's editor opens on the first column the server does not fill.
     public void AddRow()
     {
+        if (Results.ViewTransformed)
+        {
+            return;
+        }
+
         var grid = Results.GridView;
         if (!grid.CommitEdit())
         {
@@ -889,6 +948,11 @@ public sealed partial class QueryTabView
 
     public void DuplicateRows()
     {
+        if (Results.ViewTransformed)
+        {
+            return;
+        }
+
         var grid = Results.GridView;
         if (!grid.CommitEdit())
         {
@@ -911,7 +975,7 @@ public sealed partial class QueryTabView
 
     public void DeleteRows()
     {
-        if (Results.GridView.CommitEdit())
+        if (!Results.ViewTransformed && Results.GridView.CommitEdit())
         {
             ShowRefusal(_model.DeleteRows(SelectedRows()));
         }
@@ -939,7 +1003,7 @@ public sealed partial class QueryTabView
     private void UpdateEditing()
     {
         var grid = Results.GridView;
-        if (grid.Data is EditedGridData edited)
+        if (Results.EditedData is { } edited)
         {
             var edits = _model.ResultEdits?.Snapshot() ?? GridEdits.None;
             if (!ReferenceEquals(edited.Edits, edits))
@@ -951,15 +1015,22 @@ public sealed partial class QueryTabView
             }
         }
 
-        grid.IsEditable = _model.ResultAcceptsEdits;
+        grid.IsEditable = _model.ResultAcceptsEdits && !Results.ViewTransformed;
         var shown = _model.EditsResult ? Visibility.Visible : Visibility.Collapsed;
         EditSeparator.Visibility = shown;
+        AddRowButton.Visibility = shown;
+        DuplicateRowButton.Visibility = shown;
+        DeleteRowsButton.Visibility = shown;
         SaveChangesButton.Visibility = shown;
         DiscardChangesButton.Visibility = shown;
         PreviewSqlButton.Visibility = shown;
+        AddRowButton.IsEnabled = CanAddRow;
+        DuplicateRowButton.IsEnabled = CanChangeRows;
+        DeleteRowsButton.IsEnabled = CanChangeRows;
         SaveChangesButton.IsEnabled = _model.CanSaveRows;
         DiscardChangesButton.IsEnabled = _model.CanDiscardRows;
         PreviewSqlButton.IsEnabled = _model.CanPreviewRows;
+        ExportButton.IsEnabled = !IsRunning && Results.ShownSet is { IsFinished: true };
     }
 
     private void OnCellEditStarting(object? sender, GridEditStartingEventArgs e)
@@ -1045,6 +1116,15 @@ public sealed partial class QueryTabView
         ResultEditBlock.Script => "ResultEditScript",
         _ => "ResultEditRunAgain",
     });
+
+    private void OnExport(object sender, RoutedEventArgs e) =>
+        ExportRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnAddRow(object sender, RoutedEventArgs e) => AddRow();
+
+    private void OnDuplicateRow(object sender, RoutedEventArgs e) => DuplicateRows();
+
+    private void OnDeleteRows(object sender, RoutedEventArgs e) => DeleteRows();
 
     private async void OnSaveChanges(object sender, RoutedEventArgs e) =>
         await _model.SaveRowsAsync().ConfigureAwait(true);

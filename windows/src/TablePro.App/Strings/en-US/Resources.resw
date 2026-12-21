@@ -2363,6 +2363,159 @@ New fingerprint: {2}</value>
   <data name="PasteRowsAction" xml:space="preserve">
     <value>Paste</value>
   </data>
+  <data name="TransposeButton.Content" xml:space="preserve">
+    <value>Transpose</value>
+  </data>
+  <data name="RecordButton.Content" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="ValueButton.Content" xml:space="preserve">
+    <value>Value</value>
+  </data>
+  <data name="AggregateButton.Content" xml:space="preserve">
+    <value>Aggregate</value>
+  </data>
+  <data name="ExportTableButton.Label" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="DdlButton.Label" xml:space="preserve">
+    <value>DDL</value>
+  </data>
+  <data name="GridMenuEdit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="GridMenuEditValue" xml:space="preserve">
+    <value>Edit value...</value>
+  </data>
+  <data name="GridMenuNow" xml:space="preserve">
+    <value>Current timestamp (NOW)</value>
+  </data>
+  <data name="GridMenuLoadFile" xml:space="preserve">
+    <value>Load from file...</value>
+  </data>
+  <data name="GridMenuRecord" xml:space="preserve">
+    <value>Record view...</value>
+  </data>
+  <data name="GridMenuAggregate" xml:space="preserve">
+    <value>Aggregate</value>
+  </data>
+  <data name="GridMenuAggregateView" xml:space="preserve">
+    <value>Aggregate view...</value>
+  </data>
+  <data name="GridMenuCopySum" xml:space="preserve">
+    <value>Copy SUM</value>
+  </data>
+  <data name="GridMenuCopyAverage" xml:space="preserve">
+    <value>Copy average</value>
+  </data>
+  <data name="GridMenuCopyCount" xml:space="preserve">
+    <value>Copy count</value>
+  </data>
+  <data name="GridMenuCopyMinimum" xml:space="preserve">
+    <value>Copy minimum</value>
+  </data>
+  <data name="GridMenuCopyMaximum" xml:space="preserve">
+    <value>Copy maximum</value>
+  </data>
+  <data name="GridMenuTranspose" xml:space="preserve">
+    <value>Transpose</value>
+  </data>
+  <data name="GridMenuLocalFilter" xml:space="preserve">
+    <value>Local filter</value>
+  </data>
+  <data name="GridMenuLocalFilterByCell" xml:space="preserve">
+    <value>Filter by cell value</value>
+  </data>
+  <data name="GridMenuLocalFilterContains" xml:space="preserve">
+    <value>Filter by text...</value>
+  </data>
+  <data name="GridMenuLocalFilterClear" xml:space="preserve">
+    <value>Clear local filter</value>
+  </data>
+  <data name="GridMenuGoToRow" xml:space="preserve">
+    <value>Go to row...</value>
+  </data>
+  <data name="GridMenuFind" xml:space="preserve">
+    <value>Full-text search...</value>
+  </data>
+  <data name="GridMenuExportClipboard" xml:space="preserve">
+    <value>Export table to clipboard</value>
+  </data>
+  <data name="GridMenuColumnInfo" xml:space="preserve">
+    <value>Quick documentation...</value>
+  </data>
+  <data name="GridMenuRevert" xml:space="preserve">
+    <value>Revert</value>
+  </data>
+  <data name="GridMenuRevertLast" xml:space="preserve">
+    <value>Undo last edit</value>
+  </data>
+  <data name="GridMenuRevertAll" xml:space="preserve">
+    <value>Discard all changes...</value>
+  </data>
+  <data name="GridMenuCopyColumnName" xml:space="preserve">
+    <value>Copy column name</value>
+  </data>
+  <data name="GridMenuDdl" xml:space="preserve">
+    <value>Show DDL</value>
+  </data>
+  <data name="TransposeField" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="LocalFilterCaption" xml:space="preserve">
+    <value>Rows holding this text</value>
+  </data>
+  <data name="LocalFilterTitle" xml:space="preserve">
+    <value>Local filter</value>
+  </data>
+  <data name="LocalFilterAction" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="RecordCopy" xml:space="preserve">
+    <value>Copy record</value>
+  </data>
+  <data name="AggregateNoNumbers" xml:space="preserve">
+    <value>The selection holds no numbers to aggregate.</value>
+  </data>
+  <data name="GoToRowCaption" xml:space="preserve">
+    <value>Row</value>
+  </data>
+  <data name="GoToRowAction" xml:space="preserve">
+    <value>Go</value>
+  </data>
+  <data name="ValueEditorSave" xml:space="preserve">
+    <value>Save value</value>
+  </data>
+  <data name="ValueEditorFileTooLarge" xml:space="preserve">
+    <value>That file is too large for one cell.</value>
+  </data>
+  <data name="ValueEditorFileUnreadable" xml:space="preserve">
+    <value>That file could not be read as text.</value>
+  </data>
+  <data name="LocalFilterRows_one" xml:space="preserve">
+    <value>{0:N0} row matches the local filter.</value>
+    <comment>{0} is the number of rows the local filter shows.</comment>
+  </data>
+  <data name="LocalFilterRows_other" xml:space="preserve">
+    <value>{0:N0} rows match the local filter.</value>
+    <comment>{0} is the number of rows the local filter shows.</comment>
+  </data>
+  <data name="RecordTitle" xml:space="preserve">
+    <value>Record {0:N0}</value>
+    <comment>{0} is the row number.</comment>
+  </data>
+  <data name="ColumnInfoTitle" xml:space="preserve">
+    <value>{0}</value>
+    <comment>{0} is the column name.</comment>
+  </data>
+  <data name="ColumnInfoLine" xml:space="preserve">
+    <value>{0} {1}  {2}</value>
+    <comment>{0} marks the focused column, {1} is the column name, {2} its type.</comment>
+  </data>
+  <data name="ValueEditorTitle" xml:space="preserve">
+    <value>Edit {0}</value>
+    <comment>{0} is the column name.</comment>
+  </data>
   <data name="GridMenuExport" xml:space="preserve">
     <value>Export results...</value>
   </data>

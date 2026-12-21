@@ -94,6 +94,114 @@ internal static class GridMenus
     public static MenuFlyoutItem ViewValue(ResultsPane results) =>
         Item("GridMenuViewValue", results.CanViewValue, async () => await results.ViewValueAsync().ConfigureAwait(true));
 
+    // What every results grid offers over the rows it holds, in a data tool's order: the record and
+    // the aggregate, the view turned or filtered locally, then go to, search and the clipboard.
+    public static void AddViewItems(MenuFlyout menu, ResultsPane results)
+    {
+        var grid = results.GridView;
+        var record = Item(
+            "GridMenuRecord", results.CanViewValue, async () => await results.ShowRecordAsync().ConfigureAwait(true));
+        AutomationProperties.SetAutomationId(record, "GridMenuRecord");
+        menu.Items.Add(record);
+        menu.Items.Add(ViewValue(results));
+        var aggregate = new MenuFlyoutSubItem
+        {
+            Text = Strings.Get("GridMenuAggregate"),
+            IsEnabled = grid.RowCount > 0,
+        };
+        AutomationProperties.SetAutomationId(aggregate, "GridMenuAggregate");
+        aggregate.Items.Add(Item(
+            "GridMenuAggregateView", true, async () => await results.ShowAggregateAsync().ConfigureAwait(true)));
+        aggregate.Items.Add(new MenuFlyoutSeparator());
+        foreach (var (kind, text) in new[]
+        {
+            (ResultsPane.Aggregate.Sum, "GridMenuCopySum"),
+            (ResultsPane.Aggregate.Average, "GridMenuCopyAverage"),
+            (ResultsPane.Aggregate.Count, "GridMenuCopyCount"),
+            (ResultsPane.Aggregate.Minimum, "GridMenuCopyMinimum"),
+            (ResultsPane.Aggregate.Maximum, "GridMenuCopyMaximum"),
+        })
+        {
+            var copy = Item(text, true, async () => await results.CopyAggregateAsync(kind).ConfigureAwait(true));
+            AutomationProperties.SetAutomationId(copy, text);
+            aggregate.Items.Add(copy);
+        }
+
+        menu.Items.Add(aggregate);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var transpose = new ToggleMenuFlyoutItem
+        {
+            Text = Strings.Get("GridMenuTranspose"),
+            IsChecked = results.Transposed,
+            IsEnabled = results.CanTranspose || results.Transposed,
+        };
+        AutomationProperties.SetAutomationId(transpose, "GridMenuTranspose");
+        transpose.Click += (_, _) => results.SetTransposed(!results.Transposed);
+        menu.Items.Add(transpose);
+        var local = new MenuFlyoutSubItem
+        {
+            Text = Strings.Get("GridMenuLocalFilter"),
+            Icon = new SymbolIcon(Symbol.Filter),
+            IsEnabled = results.CanLocalFilter || results.LocalFilterActive,
+        };
+        AutomationProperties.SetAutomationId(local, "GridMenuLocalFilter");
+        local.Items.Add(Item(
+            "GridMenuLocalFilterByCell",
+            results.CanLocalFilter && results.CanViewValue,
+            async () => await results.LocalFilterByCellAsync().ConfigureAwait(true)));
+        local.Items.Add(Item(
+            "GridMenuLocalFilterContains",
+            results.CanLocalFilter,
+            async () => await results.LocalFilterContainsAsync().ConfigureAwait(true)));
+        local.Items.Add(Item("GridMenuLocalFilterClear", results.LocalFilterActive, results.ClearLocalFilter));
+        menu.Items.Add(local);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var goTo = Item("GridMenuGoToRow", grid.RowCount > 0, results.GoToRow);
+        AutomationProperties.SetAutomationId(goTo, "GridMenuGoToRow");
+        menu.Items.Add(goTo);
+        var find = Item("GridMenuFind", results.CanFind, results.OpenFind, Symbol.Find);
+        AutomationProperties.SetAutomationId(find, "GridMenuFind");
+        menu.Items.Add(find);
+        var clipboard = Item(
+            "GridMenuExportClipboard",
+            grid.RowCount > 0,
+            async () => await results.ExportToClipboardAsync().ConfigureAwait(true));
+        AutomationProperties.SetAutomationId(clipboard, "GridMenuExportClipboard");
+        menu.Items.Add(clipboard);
+        var info = Item(
+            "GridMenuColumnInfo",
+            results.Columns.Count > 0,
+            async () => await results.ShowColumnInfoAsync().ConfigureAwait(true));
+        AutomationProperties.SetAutomationId(info, "GridMenuColumnInfo");
+        menu.Items.Add(info);
+    }
+
+    // Revert as a pair: the last edit undone, or every pending change discarded after its question.
+    public static MenuFlyoutSubItem Revert(bool canUndo, Action undo, bool canDiscard, Func<Task> discard)
+    {
+        var menu = new MenuFlyoutSubItem
+        {
+            Text = Strings.Get("GridMenuRevert"),
+            Icon = new SymbolIcon(Symbol.Undo),
+            IsEnabled = canUndo || canDiscard,
+        };
+        AutomationProperties.SetAutomationId(menu, "GridMenuRevert");
+        menu.Items.Add(Item("GridMenuRevertLast", canUndo, undo));
+        menu.Items.Add(Item(
+            "GridMenuRevertAll", canDiscard, async () => await discard().ConfigureAwait(true)));
+        return menu;
+    }
+
+    public static MenuFlyoutItem CopyColumnName(DataGridView grid, int column)
+    {
+        var name = column >= 0 && column < grid.ColumnCount && grid.Data is { } data
+            ? data.GetColumnName(column)
+            : string.Empty;
+        var item = Item("GridMenuCopyColumnName", name.Length > 0, () => ResultsPane.CopyText(name));
+        AutomationProperties.SetAutomationId(item, "GridMenuCopyColumnName");
+        return item;
+    }
+
     // From the keyboard the menu opens at the cell it acts on, not over the editor; a pointer's opens where it was.
     public static void Show(MenuFlyout menu, DataGridView grid, ContextRequestedEventArgs args) =>
         Show(menu, grid, Place(grid, args));

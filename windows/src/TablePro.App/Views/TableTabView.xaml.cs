@@ -100,6 +100,7 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
         _rows = new GridRowsClipboard(Results, _model, text => StatusText.Text = text, CommitOpenEdits, RefusalText);
         grid.PendingEditChanged += (_, _) => DraftChanged?.Invoke(this, EventArgs.Empty);
         grid.ContextRequested += OnGridContextRequested;
+        Results.ViewTransformChanged += (_, _) => UpdateEditing();
         // TabView loads only the content it shows, so a restored tab reads nothing until it first shows.
         Loaded += OnFirstLoaded;
         UpdatePager();
@@ -197,10 +198,10 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
 
     public bool CanPreview => ShownDesign is { } design ? design.CanPreview : _model.CanPreview;
 
-    public bool CanAddRow => _model.CanEdit;
+    public bool CanAddRow => _model.CanEdit && !Results.ViewTransformed;
 
     // Duplicate and Delete act on the rows the selection touches.
-    public bool CanChangeRows => _model.CanEdit && Results.GridView.RowCount > 0;
+    public bool CanChangeRows => _model.CanEdit && !Results.ViewTransformed && Results.GridView.RowCount > 0;
 
     // The workspace that holds the tab, always in the tree while its window shows it, so a close can ask from it.
     internal FrameworkElement? DialogOwner { get; set; }
@@ -287,6 +288,11 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
     // The open edit is kept first, and the new row's editor opens on the first column the server does not fill.
     public void AddRow()
     {
+        if (Results.ViewTransformed)
+        {
+            return;
+        }
+
         var grid = Results.GridView;
         if (!CommitOpenEdits())
         {
@@ -305,6 +311,11 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
 
     public void DuplicateRows()
     {
+        if (Results.ViewTransformed)
+        {
+            return;
+        }
+
         var grid = Results.GridView;
         if (!CommitOpenEdits())
         {
@@ -327,7 +338,7 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
 
     public void DeleteRows()
     {
-        if (CommitOpenEdits())
+        if (!Results.ViewTransformed && CommitOpenEdits())
         {
             ShowRefusal(_model.DeleteRows(SelectedRows()));
         }
@@ -666,7 +677,7 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
     private void UpdateEditing()
     {
         var grid = Results.GridView;
-        if (grid.Data is EditedGridData edited)
+        if (Results.EditedData is { } edited)
         {
             var edits = _model.Edits?.Snapshot() ?? GridEdits.None;
             if (!ReferenceEquals(edited.Edits, edits))
@@ -677,7 +688,8 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
             }
         }
 
-        grid.IsEditable = _model.AcceptsEdits;
+        grid.IsEditable = _model.AcceptsEdits && !Results.ViewTransformed;
+        ExportButton.IsEnabled = !IsRunning && Results.ShownSet is { IsFinished: true };
         AddRowButton.IsEnabled = CanAddRow;
         DuplicateRowButton.IsEnabled = CanChangeRows;
         DeleteRowsButton.IsEnabled = CanChangeRows;
@@ -797,17 +809,25 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
         }
 
         var menu = new MenuFlyout();
+        var canEditCell = _model.CanEdit && !Results.ViewTransformed && grid.RowCount > 0;
         // A row marked for delete offers only to keep it, as macOS does.
-        if (grid.RowCount > 0 && _model.IsDeleted(row))
+        if (grid.RowCount > 0 && !Results.ViewTransformed && _model.IsDeleted(row))
         {
             menu.Items.Add(MenuItem("GridMenuUndoDelete", _model.CanEdit, () => ShowRefusal(_model.RestoreRows(SelectedRows()))));
         }
         else
         {
-            var setValue = new MenuFlyoutSubItem { Text = Strings.Get("GridMenuSetValue"), IsEnabled = _model.CanEdit };
+            menu.Items.Add(MenuItem("GridMenuEdit", canEditCell, () => grid.BeginEdit()));
+            menu.Items.Add(MenuItem(
+                "GridMenuEditValue", canEditCell, async () => await EditValueAsync(row, source).ConfigureAwait(true)));
+            var setValue = new MenuFlyoutSubItem { Text = Strings.Get("GridMenuSetValue"), IsEnabled = canEditCell };
             setValue.Items.Add(ValueItem("GridMenuEmpty", row, source, CellValueKind.Empty));
             setValue.Items.Add(ValueItem("GridMenuNull", row, source, CellValueKind.Null));
             setValue.Items.Add(ValueItem("GridMenuDefault", row, source, CellValueKind.Default));
+            setValue.Items.Add(new MenuFlyoutSeparator());
+            setValue.Items.Add(MenuItem("GridMenuNow", canEditCell, () => SetCellText(row, source, NowText())));
+            setValue.Items.Add(MenuItem(
+                "GridMenuLoadFile", canEditCell, async () => await LoadFileIntoCellAsync(row, source).ConfigureAwait(true)));
             menu.Items.Add(setValue);
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(MenuItem("GridMenuAddRow", CanAddRow, AddRow));
@@ -815,10 +835,16 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
             menu.Items.Add(MenuItem("GridMenuDelete", CanChangeRows, DeleteRows));
         }
 
+        menu.Items.Add(GridMenus.Revert(
+            _model.CanUndoEdit, _model.UndoEdit, _model.CanDiscard, () => _model.DiscardAsync()));
         menu.Items.Add(new MenuFlyoutSeparator());
         GridMenus.AddCopies(menu, grid, _rows);
-        menu.Items.Add(GridMenus.Paste(_rows));
-        menu.Items.Add(GridMenus.ViewValue(Results));
+        if (!Results.ViewTransformed)
+        {
+            menu.Items.Add(GridMenus.Paste(_rows));
+        }
+
+        GridMenus.AddViewItems(menu, Results);
         menu.Items.Add(Results.HighlightMenu());
         if (cellRules.Count > 0)
         {
@@ -830,6 +856,7 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
         menu.Items.Add(GridMenus.Item("GridMenuHideColumn", CanHide, () => HideColumn(column)));
         menu.Items.Add(ColumnsMenu());
         menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(GridMenus.Item("GridMenuDdl", true, ShowDdl));
         var finished = !IsRunning && Results.ShownSet is { IsFinished: true };
         menu.Items.Add(GridMenus.Item("GridMenuExport", finished, () => ExportRequested?.Invoke(this, EventArgs.Empty)));
         menu.Items.Add(GridMenus.Item(
@@ -995,6 +1022,45 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
 
     private MenuFlyoutItem ValueItem(string text, int row, int column, CellValueKind kind) =>
         MenuItem(text, _model.CanSetValue(row, column, kind), () => ShowRefusal(_model.SetValue(row, column, kind)));
+
+    // NOW as the value itself, read by the core as a typed timestamp when the change saves.
+    private static string NowText() =>
+        DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+
+    private void SetCellText(int row, int column, string text) =>
+        ShowRefusal(_model.CommitEdit(row, column, text));
+
+    private async Task EditValueAsync(int row, int column)
+    {
+        if (_model.StartEdit(row, column, out var text) is { } refusal)
+        {
+            ShowRefusal(refusal);
+            return;
+        }
+
+        var name = column < Results.Columns.Count ? Results.Columns[column].Name : string.Empty;
+        await CellValueEditor.ShowAsync(
+            this,
+            Strings.Format("ValueEditorTitle", name),
+            text,
+            value => _model.CommitEdit(row, column, value) is { } failed
+                ? RefusalText(failed) ?? Strings.Get("EditCellReadOnly")
+                : null).ConfigureAwait(true);
+        UpdateEditing();
+    }
+
+    private async Task LoadFileIntoCellAsync(int row, int column)
+    {
+        var (text, error) = await CellValueEditor.LoadTextFileAsync(this).ConfigureAwait(true);
+        if (error is not null)
+        {
+            Results.ShowNotice(error);
+        }
+        else if (text is not null)
+        {
+            SetCellText(row, column, text);
+        }
+    }
 
     private static MenuFlyoutItem MenuItem(string text, bool enabled, Action invoke)
     {
@@ -1294,6 +1360,7 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
     private MenuFlyout HeaderMenu(int column)
     {
         var menu = new MenuFlyout();
+        menu.Items.Add(GridMenus.CopyColumnName(Results.GridView, column));
         menu.Items.Add(GridMenus.Item("GridMenuHideColumn", CanHide, () => HideColumn(column)));
         menu.Items.Add(ShowAllItem());
         menu.Items.Add(new MenuFlyoutSeparator());
@@ -1379,6 +1446,11 @@ public sealed partial class TableTabView : UserControl, ITabContent, ITableTabVi
         FillColumns(menu.Items);
         menu.ShowAt(Anchor(ColumnsButton));
     }
+
+    private void OnExport(object sender, RoutedEventArgs e) =>
+        ExportRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnDdl(object sender, RoutedEventArgs e) => ShowDdl();
 
     private void OnAddRow(object sender, RoutedEventArgs e) => AddRow();
 

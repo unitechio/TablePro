@@ -92,6 +92,8 @@
                     Checked="OnDetailsToggled"
                     Icon="OpenPane"
                     Unchecked="OnDetailsToggled" />
+                <AppBarButton x:Uid="ExportTableButton" x:Name="ExportButton" AutomationProperties.AutomationId="ExportTableButton" Icon="Download" Click="OnExport" />
+                <AppBarButton x:Uid="DdlButton" x:Name="DdlButton" AutomationProperties.AutomationId="DdlButton" Icon="Document" Click="OnDdl" />
                 <!-- Last, so a narrow bar moves them to the overflow first and keeps the pager; the keys are the menus'. -->
                 <AppBarSeparator />
                 <AppBarButton x:Uid="AddRowButton" x:Name="AddRowButton" AutomationProperties.AutomationId="AddRowButton" Icon="Add" IsEnabled="False" Click="OnAddRow" />

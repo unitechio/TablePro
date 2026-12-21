@@ -65,6 +65,13 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         ResultGrid.ShowsCellTips = true;
         ResultGrid.SortRequested += (_, sort) =>
         {
+            // A local filter or transpose renumbers the columns a sort would name.
+            if (ViewTransformed)
+            {
+                ResultGrid.Sort = GridSort.None;
+                return;
+            }
+
             _sort = ToData(sort);
             SortRequested?.Invoke(this, _sort);
         };
@@ -143,18 +150,18 @@ public sealed partial class ResultsPane : UserControl, IResultsView
 
     // The grid's column at a display position, as the set numbers it.
     internal int DataColumn(int column) =>
-        ResultGrid.Data is EditedGridData edited && column >= 0 && column < edited.ColumnCount
+        !ViewTransformed && EditedData is { } edited && column >= 0 && column < edited.ColumnCount
             ? edited.DataColumn(column)
             : column;
 
     // Where the grid shows a column of the set; -1 for one the layout hides.
     internal int DisplayColumn(int column) =>
-        ResultGrid.Data is EditedGridData edited ? edited.DisplayColumn(column) : column;
+        !ViewTransformed && EditedData is { } edited ? edited.DisplayColumn(column) : column;
 
     // The layout changed: the grid takes the new order and keeps the rows, the widths and the sort it shows.
     internal void Rearrange()
     {
-        if (ResultGrid.Data is not EditedGridData edited || Arrangement is not { } arrange)
+        if (EditedData is not { } edited || Arrangement is not { } arrange)
         {
             return;
         }
@@ -164,7 +171,17 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         if (!before.SequenceEqual(arranged.Order))
         {
             edited.Arrange(arranged.Order);
-            ResultGrid.RearrangeColumns([.. arranged.Order.Select(column => before.IndexOf(column))]);
+            if (!ViewTransformed)
+            {
+                ResultGrid.RearrangeColumns([.. arranged.Order.Select(column => before.IndexOf(column))]);
+            }
+        }
+
+        _baseFrozen = arranged.Frozen;
+        if (ViewTransformed)
+        {
+            ApplyView();
+            return;
         }
 
         ResultGrid.FrozenColumnCount = arranged.Frozen;
@@ -175,13 +192,13 @@ public sealed partial class ResultsPane : UserControl, IResultsView
     }
 
     private GridSort ToData(GridSort sort) =>
-        sort.Column >= 0 && ResultGrid.Data is EditedGridData edited && sort.Column < edited.ColumnCount
+        sort.Column >= 0 && EditedData is { } edited && sort.Column < edited.ColumnCount
             ? sort with { Column = edited.DataColumn(sort.Column) }
             : sort;
 
     // A sort on a hidden column still orders the rows; only its header mark has nowhere to show.
     private GridSort ToDisplay(GridSort sort) =>
-        sort.Column >= 0 && ResultGrid.Data is EditedGridData edited
+        sort.Column >= 0 && EditedData is { } edited
             ? edited.DisplayColumn(sort.Column) is var column and >= 0 ? sort with { Column = column } : GridSort.None
             : sort;
 
@@ -206,7 +223,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         CellValue? value;
         try
         {
-            value = CellValue.Read(data, ShownSet, ResultGrid.FocusedRow, ResultGrid.FocusedColumn);
+            value = CellValue.Read(data, ViewTransformed ? null : ShownSet, ResultGrid.FocusedRow, ResultGrid.FocusedColumn);
         }
         catch (TableProException exception)
         {
@@ -232,7 +249,8 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         try
         {
             return CellValue.Read(
-                data, ShownSet, ResultGrid.FocusedRow, ResultGrid.FocusedColumn, CellFilters.MaximumValueLength, 1);
+                data, ViewTransformed ? null : ShownSet, ResultGrid.FocusedRow, ResultGrid.FocusedColumn,
+                CellFilters.MaximumValueLength, 1);
         }
         catch (TableProException)
         {
@@ -980,6 +998,7 @@ public sealed partial class ResultsPane : UserControl, IResultsView
     {
         var (held, sorted) = (_held, _sorted);
         DropTints();
+        BaseDataChanged(null, 0);
         ResultGrid.SetData(null);
         _sort = GridSort.None;
         QueueSummary();
@@ -1024,10 +1043,12 @@ public sealed partial class ResultsPane : UserControl, IResultsView
                 frozen = arranged.Frozen;
             }
 
+            BaseDataChanged(edited, frozen);
             ResultGrid.SetData(edited);
         }
         else
         {
+            BaseDataChanged(data, frozen);
             ResultGrid.SetData(data);
         }
 
@@ -1252,6 +1273,12 @@ public sealed partial class ResultsPane : UserControl, IResultsView
     // A tab's edits change what the selected cells, the JSON, the highlight rules and a find read.
     internal void RefreshSummary()
     {
+        if (_transposed && _baseData is { } data && ResultGrid.ColumnCount != data.RowCount + 1)
+        {
+            ApplyView();
+        }
+
+        UpdateViewButtons();
         QueueSummary();
         QueueJson();
         TintedRowsChanged();
@@ -1274,14 +1301,14 @@ public sealed partial class ResultsPane : UserControl, IResultsView
             return;
         }
 
-        if (_picked is null || ResultGrid.Data is not { } data)
+        if (_picked is null || _baseData is not { } data)
         {
             _jsonView.Clear();
             return;
         }
 
         var range = ResultGrid.SelectionRange;
-        var (first, count) = ResultGrid.SelectionKind == SelectionKind.Rows && !range.IsEmpty
+        var (first, count) = !ViewTransformed && ResultGrid.SelectionKind == SelectionKind.Rows && !range.IsEmpty
             ? (range.FirstRow, range.RowCount)
             : (0, int.MaxValue);
         var cancel = new CancellationTokenSource();
@@ -1408,8 +1435,11 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         var rules = new SummaryRule[data.ColumnCount];
         for (var column = 0; column < rules.Length; column++)
         {
-            var source = data is EditedGridData edited ? edited.DataColumn(column) : column;
-            rules[column] = source < Columns.Count ? Rule(Columns[source].ValueKind) : SummaryRule.CountOnly;
+            var source = _transposed ? -1
+                : EditedData is { } edited && column < edited.ColumnCount ? edited.DataColumn(column)
+                : column;
+            rules[column] = _transposed ? SummaryRule.NumericIfParsable
+                : source >= 0 && source < Columns.Count ? Rule(Columns[source].ValueKind) : SummaryRule.CountOnly;
         }
 
         return rules;

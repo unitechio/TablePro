@@ -141,6 +141,7 @@
             Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <SelectorBar
@@ -156,9 +157,44 @@
                     x:Uid="ResultsJsonView"
                     AutomationProperties.AutomationId="ResultsJsonView" />
             </SelectorBar>
+            <!-- The result turned on its side, one row as a record, one cell whole, the selection's figures. -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+                <ToggleButton
+                    x:Name="TransposeButton"
+                    x:Uid="TransposeButton"
+                    AutomationProperties.AutomationId="TransposeButton"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    FontSize="12"
+                    Click="OnTransposeToggled" />
+                <Button
+                    x:Name="RecordButton"
+                    x:Uid="RecordButton"
+                    AutomationProperties.AutomationId="RecordButton"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    FontSize="12"
+                    Click="OnRecordView" />
+                <Button
+                    x:Name="ValueButton"
+                    x:Uid="ValueButton"
+                    AutomationProperties.AutomationId="ValueButton"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    FontSize="12"
+                    Click="OnValueView" />
+                <Button
+                    x:Name="AggregateButton"
+                    x:Uid="AggregateButton"
+                    AutomationProperties.AutomationId="AggregateButton"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    FontSize="12"
+                    Click="OnAggregateView" />
+            </StackPanel>
             <DropDownButton
                 x:Name="SummaryButton"
-                Grid.Column="1"
+                Grid.Column="2"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
                 AutomationProperties.AutomationId="SelectionSummary"

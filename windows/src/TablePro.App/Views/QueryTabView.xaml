@@ -105,8 +105,12 @@
             </AppBarButton>
             <AppBarButton x:Uid="RunButton" x:Name="RunButton" AutomationProperties.AutomationId="RunButton" Icon="Play" Click="OnRun" />
             <AppBarButton x:Uid="StopButton" x:Name="StopButton" AutomationProperties.AutomationId="StopButton" Icon="Stop" IsEnabled="False" Click="OnStop" />
+            <AppBarButton x:Uid="ExportTableButton" x:Name="ExportButton" AutomationProperties.AutomationId="ResultExportButton" Icon="Download" Click="OnExport" />
             <!-- Shown while the result's rows edit, as a table tab's; Ctrl+S in the grid saves them. -->
             <AppBarSeparator x:Name="EditSeparator" Visibility="Collapsed" />
+            <AppBarButton x:Uid="AddRowButton" x:Name="AddRowButton" AutomationProperties.AutomationId="ResultAddRowButton" Icon="Add" IsEnabled="False" Click="OnAddRow" Visibility="Collapsed" />
+            <AppBarButton x:Uid="DuplicateRowButton" x:Name="DuplicateRowButton" AutomationProperties.AutomationId="ResultDuplicateRowButton" Icon="Copy" IsEnabled="False" Click="OnDuplicateRow" Visibility="Collapsed" />
+            <AppBarButton x:Uid="DeleteRowsButton" x:Name="DeleteRowsButton" AutomationProperties.AutomationId="ResultDeleteRowsButton" Icon="Delete" IsEnabled="False" Click="OnDeleteRows" Visibility="Collapsed" />
             <AppBarButton x:Uid="SaveChangesButton" x:Name="SaveChangesButton" AutomationProperties.AutomationId="ResultSaveChangesButton" Icon="Save" IsEnabled="False" Click="OnSaveChanges" Visibility="Collapsed" />
             <AppBarButton x:Uid="DiscardChangesButton" x:Name="DiscardChangesButton" AutomationProperties.AutomationId="ResultDiscardChangesButton" Icon="Undo" IsEnabled="False" Click="OnDiscardChanges" Visibility="Collapsed" />
             <AppBarButton x:Uid="ResultEditPreviewButton" x:Name="PreviewSqlButton" AutomationProperties.AutomationId="ResultPreviewSqlButton" Icon="Preview" IsEnabled="False" Click="OnPreviewSql" Visibility="Collapsed" />
