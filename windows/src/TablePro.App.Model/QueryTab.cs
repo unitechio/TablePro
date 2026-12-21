@@ -36,7 +36,7 @@ public interface IQueryTabView
 
     // A typed run ended: one mark per statement that ran, at its offset in DocumentText, and the first
     // failure's place and words where the server named one, so the editor's gutter can show both.
-    void ShowRunMarks(IReadOnlyList<RunMark> marks, int? errorOffset, string? error);
+    void ShowRunMarks(IReadOnlyList<RunMark> marks, int? errorOffset, string? errorMessage);
 
     void ShowRefused();
 

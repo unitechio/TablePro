@@ -758,8 +758,8 @@ internal sealed class FakeQueryView : IQueryTabView
 
     public List<(IReadOnlyList<RunMark> Marks, int? ErrorOffset, string? Error)> RunMarks { get; } = [];
 
-    public void ShowRunMarks(IReadOnlyList<RunMark> marks, int? errorOffset, string? error) =>
-        RunMarks.Add((marks, errorOffset, error));
+    public void ShowRunMarks(IReadOnlyList<RunMark> marks, int? errorOffset, string? errorMessage) =>
+        RunMarks.Add((marks, errorOffset, errorMessage));
 
     public void ShowRefused() => Shown.Add("refused");
 

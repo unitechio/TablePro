@@ -499,7 +499,7 @@ public sealed partial class QueryTabView
 
     // The gutter keeps a mark per statement line across runs, as DataGrip does; the diagnostic is the
     // last run's alone, so a run with no placed failure clears it.
-    void IQueryTabView.ShowRunMarks(IReadOnlyList<RunMark> marks, int? errorOffset, string? error)
+    void IQueryTabView.ShowRunMarks(IReadOnlyList<RunMark> marks, int? errorOffset, string? errorMessage)
     {
         if (_closed)
         {
@@ -512,10 +512,10 @@ public sealed partial class QueryTabView
             SqlText.MarkExecuted(SqlText.Document.GetLineFromOffset(offset), mark.Elapsed, mark.Succeeded);
         }
 
-        if (errorOffset is { } at && error is not null)
+        if (errorOffset is { } at && errorMessage is not null)
         {
             var start = Math.Clamp(at, 0, SqlText.Document.Length);
-            SqlText.SetDiagnostics([new EditorDiagnostic(start, ErrorWordLength(start), error)]);
+            SqlText.SetDiagnostics([new EditorDiagnostic(start, ErrorWordLength(start), errorMessage)]);
         }
         else
         {
