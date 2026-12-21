@@ -435,8 +435,15 @@ public sealed partial class ResultsPane
     {
         var package = new DataPackage();
         package.SetText(text);
-        Clipboard.SetContent(package);
-        Clipboard.Flush();
+        try
+        {
+            Clipboard.SetContent(package);
+            Clipboard.Flush();
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            // Another program holds the clipboard open; copying again works once it lets go.
+        }
     }
 
     private void OnTransposeToggled(object sender, RoutedEventArgs e) =>

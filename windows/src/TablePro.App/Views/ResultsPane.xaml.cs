@@ -350,21 +350,6 @@ public sealed partial class ResultsPane : UserControl, IResultsView
         }
     }
 
-    private static void CopyText(string text)
-    {
-        var package = new DataPackage();
-        package.SetText(text);
-        try
-        {
-            Clipboard.SetContent(package);
-            Clipboard.Flush();
-        }
-        catch (System.Runtime.InteropServices.COMException)
-        {
-            // Another program holds the clipboard open; copying again works once it lets go.
-        }
-    }
-
     // One action is the bar's own button; Go to Error and Fix with AI together sit side by side under the message, as
     // the Linux app shows them.
     private void ShowErrorActions()
