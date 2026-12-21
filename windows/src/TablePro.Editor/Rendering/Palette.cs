@@ -109,27 +109,30 @@ internal sealed class Palette
     // Its own colors throughout, so text never sits on a background of the Windows theme's.
     private static Palette FromScheme(ColorScheme scheme)
     {
-        var lineNumber = Colors(scheme.LineNumber);
+        // The generated scheme table still names the old selection, so DataGrip Dark reads DesignTokens until it is regenerated.
+        var dataGrip = scheme.Id == "tablepro.datagrip-dark";
+        var lineNumber = dataGrip ? DesignTokens.TextSecondary : Colors(scheme.LineNumber);
+        var selection = dataGrip ? DesignTokens.Selection : Colors(scheme.Selection);
         return new Palette
         {
             Dark = scheme.IsDark,
-            Background = Colors(scheme.Background),
-            Text = Colors(scheme.Text),
+            Background = dataGrip ? DesignTokens.Background : Colors(scheme.Background),
+            Text = dataGrip ? DesignTokens.SyntaxIdentifier : Colors(scheme.Text),
             LineNumber = lineNumber,
-            CurrentLine = Colors(scheme.CurrentLine),
-            Selection = Colors(scheme.Selection),
-            Caret = Colors(scheme.Cursor),
+            CurrentLine = dataGrip ? DesignTokens.RowAlternate : Colors(scheme.CurrentLine),
+            Selection = selection,
+            Caret = dataGrip ? DesignTokens.SyntaxIdentifier : Colors(scheme.Cursor),
             FindMatch = Colors(scheme.IsDark ? 0x80A27A00u : 0x80FFD54Fu),
             CurrentStatement = Colors(scheme.CurrentStatement),
-            BracketFill = Colors(scheme.Selection),
+            BracketFill = selection,
             BracketBorder = lineNumber,
             FoldChip = Color.FromArgb(0x30, lineNumber.R, lineNumber.G, lineNumber.B),
             // Names the user wrote, punctuation and quoted names read as text, as the macOS editor colors them.
-            Syntax =
-            [
-                null, Colors(scheme.Keyword), Colors(scheme.StringLiteral), null, Colors(scheme.Number),
-                Colors(scheme.Comment), Colors(scheme.Operator), null,
-            ],
+            Syntax = dataGrip
+                ? [null, DesignTokens.SyntaxKeyword, DesignTokens.SyntaxString, null, DesignTokens.SyntaxNumber,
+                    DesignTokens.SyntaxComment, DesignTokens.SyntaxIdentifier, null]
+                : [null, Colors(scheme.Keyword), Colors(scheme.StringLiteral), null, Colors(scheme.Number),
+                    Colors(scheme.Comment), Colors(scheme.Operator), null],
         };
     }
 

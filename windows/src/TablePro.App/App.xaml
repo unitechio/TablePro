@@ -26,6 +26,29 @@
                     <SolidColorBrush x:Key="ToolbarBorderBrush" Color="#D6D6D6" />
                     <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#F7F7F7" />
                     <SolidColorBrush x:Key="TabBarBackgroundBrush" Color="#ECECEC" />
+                    <!-- Light counterparts of the DesignTokens brushes, so a ThemeResource lookup never misses. -->
+                    <SolidColorBrush x:Key="DesignBackgroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="DesignPanelBrush" Color="#F2F2F2" />
+                    <SolidColorBrush x:Key="DesignRowAlternateBrush" Color="#F7F7F7" />
+                    <SolidColorBrush x:Key="DesignBorderBrush" Color="#D6D6D6" />
+                    <SolidColorBrush x:Key="DesignTextPrimaryBrush" Color="#1B1B1B" />
+                    <SolidColorBrush x:Key="DesignTextSecondaryBrush" Color="#5D5D5D" />
+                    <SolidColorBrush x:Key="DesignTextTertiaryBrush" Color="#8A8A8A" />
+                    <SolidColorBrush x:Key="DesignSelectionBrush" Color="#CCE4F7" />
+                    <SolidColorBrush x:Key="DesignFocusBrush" Color="#005FB8" />
+                    <SolidColorBrush x:Key="DesignHoverBrush" Color="#EAEAEA" />
+                    <SolidColorBrush x:Key="DesignPressedBrush" Color="#E0E0E0" />
+                    <SolidColorBrush x:Key="DesignGreenBrush" Color="#107C10" />
+                    <SolidColorBrush x:Key="DesignRedBrush" Color="#C42B1C" />
+                    <SolidColorBrush x:Key="DesignPendingBrush" Color="#8A6A00" />
+                    <SolidColorBrush x:Key="DesignPendingFillBrush" Color="#26E0BB65" />
+                    <SolidColorBrush x:Key="DesignInsertedFillBrush" Color="#265FB865" />
+                    <SolidColorBrush x:Key="DesignDeletedFillBrush" Color="#26F75464" />
+                    <SolidColorBrush x:Key="DesignSyntaxKeywordBrush" Color="#0000FF" />
+                    <SolidColorBrush x:Key="DesignSyntaxStringBrush" Color="#A31515" />
+                    <SolidColorBrush x:Key="DesignSyntaxNumberBrush" Color="#098658" />
+                    <SolidColorBrush x:Key="DesignSyntaxCommentBrush" Color="#008000" />
+                    <SolidColorBrush x:Key="DesignSyntaxIdentifierBrush" Color="#001080" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <Color x:Key="ConnectionColor_blue">#60CDFF</Color>
@@ -40,14 +63,67 @@
                     <!-- DataGrip Dark layering: toolbar #2B2D30 over editor #1E1F22, divider #393B40. -->
                     <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#2B2D30" />
                     <SolidColorBrush x:Key="ToolbarBorderBrush" Color="#393B40" />
-                    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#26282C" />
+                    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#26282B" />
                     <SolidColorBrush x:Key="TabBarBackgroundBrush" Color="#2B2D30" />
+                    <!-- Mirrors DesignTokens in TablePro.Graphics, which XAML cannot read; change both together. -->
+                    <SolidColorBrush x:Key="DesignBackgroundBrush" Color="#1E1F22" />
+                    <SolidColorBrush x:Key="DesignPanelBrush" Color="#2B2D30" />
+                    <SolidColorBrush x:Key="DesignRowAlternateBrush" Color="#26282B" />
+                    <SolidColorBrush x:Key="DesignBorderBrush" Color="#393B40" />
+                    <SolidColorBrush x:Key="DesignTextPrimaryBrush" Color="#DFE1E5" />
+                    <SolidColorBrush x:Key="DesignTextSecondaryBrush" Color="#868A91" />
+                    <SolidColorBrush x:Key="DesignTextTertiaryBrush" Color="#5A5D63" />
+                    <SolidColorBrush x:Key="DesignSelectionBrush" Color="#2E436E" />
+                    <SolidColorBrush x:Key="DesignFocusBrush" Color="#3574F0" />
+                    <SolidColorBrush x:Key="DesignHoverBrush" Color="#393B40" />
+                    <SolidColorBrush x:Key="DesignPressedBrush" Color="#43454A" />
+                    <SolidColorBrush x:Key="DesignGreenBrush" Color="#5FB865" />
+                    <SolidColorBrush x:Key="DesignRedBrush" Color="#F75464" />
+                    <SolidColorBrush x:Key="DesignPendingBrush" Color="#E0BB65" />
+                    <SolidColorBrush x:Key="DesignPendingFillBrush" Color="#26E0BB65" />
+                    <SolidColorBrush x:Key="DesignInsertedFillBrush" Color="#265FB865" />
+                    <SolidColorBrush x:Key="DesignDeletedFillBrush" Color="#26F75464" />
+                    <SolidColorBrush x:Key="DesignSyntaxKeywordBrush" Color="#CF8E6D" />
+                    <SolidColorBrush x:Key="DesignSyntaxStringBrush" Color="#6AAB73" />
+                    <SolidColorBrush x:Key="DesignSyntaxNumberBrush" Color="#2AACB8" />
+                    <SolidColorBrush x:Key="DesignSyntaxCommentBrush" Color="#7A7E85" />
+                    <SolidColorBrush x:Key="DesignSyntaxIdentifierBrush" Color="#BCBEC4" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+            <!-- DesignTokens spacing, radius and font sizes, mirrored for XAML. -->
+            <x:Double x:Key="DesignSpacingSmall">4</x:Double>
+            <x:Double x:Key="DesignSpacingMedium">8</x:Double>
+            <x:Double x:Key="DesignSpacingLarge">12</x:Double>
+            <x:Double x:Key="DesignRadiusControl">4</x:Double>
+            <x:Double x:Key="DesignRadiusPanel">0</x:Double>
+            <CornerRadius x:Key="DesignControlCornerRadius">4</CornerRadius>
+            <CornerRadius x:Key="DesignPanelCornerRadius">0</CornerRadius>
+            <x:Double x:Key="DesignFontSizeCaption">11</x:Double>
+            <x:Double x:Key="DesignFontSizeSmall">12</x:Double>
+            <x:Double x:Key="DesignFontSizeBody">13</x:Double>
+            <x:Double x:Key="DesignFontSizeEditor">13</x:Double>
             <!-- Object trees sit at DataGrip's density: more rows on screen, still a full click target. -->
             <Style TargetType="TreeViewItem">
-                <Setter Property="MinHeight" Value="26" />
-                <Setter Property="FontSize" Value="13" />
+                <Setter Property="MinHeight" Value="22" />
+                <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
+            </Style>
+            <!-- Menus and dropdowns sit on the panel token with the border token, at body size. -->
+            <Style TargetType="MenuFlyoutPresenter">
+                <Setter Property="Background" Value="{ThemeResource DesignPanelBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource DesignBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{StaticResource DesignControlCornerRadius}" />
+                <Setter Property="Padding" Value="4" />
+            </Style>
+            <Style TargetType="MenuFlyoutItem">
+                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
+                <Setter Property="Padding" Value="12,4,12,4" />
+            </Style>
+            <Style TargetType="ComboBoxItem">
+                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
+                <Setter Property="Padding" Value="12,4,12,4" />
             </Style>
             <!-- The spacing the Windows settings guidance gives between setting cards. -->
             <x:Double x:Key="SettingsCardSpacing">4</x:Double>

@@ -53,7 +53,7 @@ internal sealed record GridColors
 
     public Color FindCurrent { get; init; }
 
-    // Every other row's wash when Settings shows alternate rows; translucent, so the selection box shows through.
+    // Every other row's fill when Settings shows alternate rows, under the selection box and cell tints.
     public Color Stripe { get; init; }
 
     public bool HighContrast { get; init; }
@@ -92,39 +92,38 @@ internal sealed record GridColors
         }
         var dark = theme == ElementTheme.Dark;
         Color Themed(string key, uint light, uint darkValue) => ThemeColors.Theme(key, theme, ThemeColors.FromArgb(dark ? darkValue : light));
-        // Dark wears the DataGrip Dark palette the editor scheme names, so the grid and the editor read as one surface.
-        Color Dark(uint value, string key, uint light) => dark ? ThemeColors.FromArgb(value) : Themed(key, light, value);
-        var text = Dark(0xFFBCBEC4u, "TextFillColorPrimary", 0xE4000000u);
+        // Dark wears the DesignTokens palette, so the grid and the editor read as one surface; light keeps the system colors.
+        Color Dark(Color token, string key, uint light) => dark ? token : Themed(key, light, light);
+        var text = Dark(DesignTokens.TextPrimary, "TextFillColorPrimary", 0xE4000000u);
         var accent = ThemeColors.Theme("SystemAccentColor", theme, ThemeColors.FromArgb(0xFF0078D4u));
         return new GridColors
         {
             // What a focused TextBox and the SQL editor sit on.
-            Background = dark
-                ? ThemeColors.FromArgb(0xFF1E1F22u)
-                : Themed("SolidBackgroundFillColorQuarternary", 0xFFFFFFFFu, 0xFF2C2C2Cu),
+            Background = Dark(DesignTokens.Background, "SolidBackgroundFillColorQuarternary", 0xFFFFFFFFu),
             Text = text,
-            Placeholder = Dark(0xFF7A7E85u, "TextFillColorTertiary", 0x72000000u),
-            CutMark = Dark(0xFF7A7E85u, "TextFillColorTertiary", 0x72000000u),
-            RowNumber = Dark(0xFF6F737Au, "TextFillColorSecondary", 0x9E000000u),
-            Divider = Dark(0xFF393B40u, "DividerStrokeColorDefault", 0x0F000000u),
-            FrozenEdge = Dark(0xFF393B40u, "ControlStrongStrokeColorDefault", 0x72000000u),
-            HeaderBackground = Dark(0xFF2B2D30u, "SolidBackgroundFillColorSecondary", 0xFFF3F3F3u),
-            HeaderHover = Dark(0xFF34373Bu, "SolidBackgroundFillColorTertiary", 0xFFF9F9F9u),
-            HeaderPressed = Dark(0xFF2B2D30u, "SolidBackgroundFillColorBase", 0xFFF3F3F3u),
-            HeaderText = Dark(0xFFBCBEC4u, "TextFillColorSecondary", 0x9E000000u),
+            Placeholder = Dark(DesignTokens.TextSecondary, "TextFillColorTertiary", 0x72000000u),
+            CutMark = Dark(DesignTokens.TextSecondary, "TextFillColorTertiary", 0x72000000u),
+            RowNumber = Dark(DesignTokens.TextSecondary, "TextFillColorSecondary", 0x9E000000u),
+            Divider = Dark(DesignTokens.Border, "DividerStrokeColorDefault", 0x0F000000u),
+            FrozenEdge = Dark(DesignTokens.Border, "ControlStrongStrokeColorDefault", 0x72000000u),
+            HeaderBackground = Dark(DesignTokens.Panel, "SolidBackgroundFillColorSecondary", 0xFFF3F3F3u),
+            HeaderHover = Dark(DesignTokens.Hover, "SolidBackgroundFillColorTertiary", 0xFFF9F9F9u),
+            HeaderPressed = Dark(DesignTokens.Pressed, "SolidBackgroundFillColorBase", 0xFFF3F3F3u),
+            HeaderText = Dark(DesignTokens.TextPrimary, "TextFillColorSecondary", 0x9E000000u),
+            // At 80% over a pending tint, so the tint still shows through the selection.
             Selection = dark
-                ? ThemeColors.FromArgb(0xCC214283u)
+                ? DesignTokens.WithAlpha(DesignTokens.Selection, 0xCC)
                 : Color.FromArgb((byte)0x3A, accent.R, accent.G, accent.B),
-            SelectedText = dark ? ThemeColors.FromArgb(0xFFDFE1E5u) : text,
-            Focus = Dark(0xFF3574F0u, "AccentFillColorDefault", 0xFF005FB8u),
+            SelectedText = dark ? DesignTokens.TextPrimary : text,
+            Focus = Dark(DesignTokens.Focus, "AccentFillColorDefault", 0xFF005FB8u),
             // The accent shade AccentTextFillColorPrimary takes, should the key be missing.
             DefaultValue = ThemeColors.Theme("AccentTextFillColorPrimary", theme,
                 ThemeColors.Theme(dark ? "SystemAccentColorLight3" : "SystemAccentColorDark2", theme,
                     ThemeColors.FromArgb(dark ? 0xFF99EBFFu : 0xFF003E92u))),
-            DeletedText = Themed("SystemFillColorCritical", 0xFFC42B1Cu, 0xFFFF99A4u),
-            ModifiedFill = Themed("SystemFillColorCautionBackground", 0xFFFFF4CEu, 0xFF433519u),
-            InsertedFill = Themed("SystemFillColorSuccessBackground", 0xFFDFF6DDu, 0xFF393D1Bu),
-            DeletedFill = Themed("SystemFillColorCriticalBackground", 0xFFFDE7E9u, 0xFF442726u),
+            DeletedText = Dark(DesignTokens.Red, "SystemFillColorCritical", 0xFFC42B1Cu),
+            ModifiedFill = Dark(DesignTokens.PendingFill, "SystemFillColorCautionBackground", 0xFFFFF4CEu),
+            InsertedFill = Dark(DesignTokens.InsertedFill, "SystemFillColorSuccessBackground", 0xFFDFF6DDu),
+            DeletedFill = Dark(DesignTokens.DeletedFill, "SystemFillColorCriticalBackground", 0xFFFDE7E9u),
             // The Windows palette's red, orange, yellow, green, blue, purple and gray as a light wash, as macOS washes
             // its system colors; dark rows take the lighter shades at a little more strength.
             Highlights = dark
@@ -135,8 +134,8 @@ internal sealed record GridColors
             // As a browser's find: every match in yellow, the one it is on in orange.
             FindMatch = dark ? Wash(0x66, 0xC8A800u) : Wash(0x99, 0xFFEB3Bu),
             FindCurrent = dark ? Wash(0xB3, 0xD86A00u) : Wash(0xCC, 0xFF9632u),
-            // The fill a list item rests on under the pointer, near macOS's alternate row color in both themes.
-            Stripe = Dark(0x08FFFFFFu, "SubtleFillColorSecondary", 0x09000000u),
+            // Dark stripes are the row-alternate token; light keeps the subtle fill a list item rests on.
+            Stripe = Dark(DesignTokens.RowAlternate, "SubtleFillColorSecondary", 0x09000000u),
         };
     }
 
