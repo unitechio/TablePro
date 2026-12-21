@@ -24,6 +24,9 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
 {
     private const double SidePaneWidth = 320;
 
+    // DataGrip's explorer stays readable at this width; the persisted width itself is ObjectPane's.
+    private const double ExplorerMinWidth = 220;
+
     private readonly Workbench _workbench;
     private readonly OpenConnection _connection;
     private readonly WorkspaceTabs<TabViewItem> _tabs;
@@ -97,9 +100,9 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         _tabs.Emptied += (_, _) => Emptied?.Invoke(this, EventArgs.Empty);
         _pending.Changed += OnPendingChanged;
         InitializeComponent();
-        DisplaySettings.FollowKeys(
-            this,
-            () => ToolTipService.SetToolTip(DatabaseButton, DisplaySettings.Tip(Strings.Get("DatabaseButtonTip"), "openDatabase")));
+        DisplaySettings.FollowKeys(this, ShowToolTips);
+        UpdateRailTools();
+        UpdateStatusBar();
         ObjectList.ContainerContentChanging += OnObjectContainerChanging;
         for (var number = 1; number <= 9; number++)
         {
@@ -233,7 +236,193 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
     {
         if (ObjectsVisible)
         {
-            ObjectsColumn.Width = new GridLength(_workbench.ObjectPaneWidth);
+            ObjectsColumn.Width = new GridLength(Math.Max(ExplorerMinWidth, _workbench.ObjectPaneWidth));
+        }
+    }
+
+    // Icon-only tools name themselves in their tooltip, with the shortcut preset's keys where one exists.
+    private void ShowToolTips()
+    {
+        ToolTipService.SetToolTip(DatabaseButton, DisplaySettings.Tip(Strings.Get("DatabaseButtonTip"), "openDatabase"));
+        NameTool(
+            RailExplorerButton,
+            DisplaySettings.Tip(Strings.Get("MenuShowObjects.Text"), "toggleTableBrowser"));
+        NameTool(RailHistoryButton, DisplaySettings.Tip(Strings.Get("MenuShowHistory.Text"), "toggleHistory"));
+        NameTool(RailSavedButton, Strings.Get("MenuShowSavedQueries.Text"));
+        NameTool(RailAssistantButton, Strings.Get("MenuShowAssistant.Text"));
+        NameTool(RailTerminalButton, Strings.Get("MenuNewTerminalTab.Text"));
+        NameTool(ExplorerNewButton, Strings.Get("MenuNewSubmenu"));
+        NameTool(
+            ExplorerRefreshButton,
+            DisplaySettings.Tip(Strings.Get("ObjectMenuRefresh"), "refresh"));
+        NameTool(ExplorerCollapseButton, Strings.Get("ExplorerCollapseAll"));
+        NameTool(ExplorerDdlButton, Strings.Get("ObjectMenuShowDdl"));
+        ExplorerDdlText.Text = Strings.Get("DdlButton.Label");
+        NameTool(
+            ExplorerFilterButton,
+            DisplaySettings.Tip(Strings.Get("MenuFilterObjects.Text"), "focusSidebarSearch"));
+    }
+
+    private static void NameTool(Button button, string name)
+    {
+        ToolTipService.SetToolTip(button, name);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+    }
+
+    private void UpdateRailTools()
+    {
+        RailSavedButton.IsEnabled = CanShowSavedQueries;
+        RailSavedButton.Opacity = CanShowSavedQueries ? 1 : 0.45;
+        RailAssistantButton.IsEnabled = CanShowAssistant;
+        RailAssistantButton.Opacity = CanShowAssistant ? 1 : 0.45;
+        RailTerminalButton.IsEnabled = CanOpenTerminal;
+        RailTerminalButton.Opacity = CanOpenTerminal ? 1 : 0.45;
+    }
+
+    private void OnRailExplorer(object sender, RoutedEventArgs e) => ToggleObjects();
+
+    private async void OnRailHistory(object sender, RoutedEventArgs e) =>
+        await ToggleHistoryAsync().ConfigureAwait(true);
+
+    private async void OnRailSaved(object sender, RoutedEventArgs e) =>
+        await ToggleSavedQueriesAsync().ConfigureAwait(true);
+
+    private void OnRailAssistant(object sender, RoutedEventArgs e) => ToggleAssistant();
+
+    private void OnRailTerminal(object sender, RoutedEventArgs e) => NewTerminalTab();
+
+    // DataGrip's explorer + menu: only the producers this connection can really make.
+    private void OnExplorerNew(object sender, RoutedEventArgs e)
+    {
+        var menu = new MenuFlyout
+        {
+            Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft,
+        };
+        menu.Items.Add(ObjectMenuItem("ObjectMenuNewQueryConsole", Symbol.Document, () => NewQueryTab()));
+        var schema = SelectedNode?.Schema ?? SelectedNode?.Entry?.Schema;
+        if (CanCreateTable)
+        {
+            menu.Items.Add(ObjectMenuItem("ObjectMenuNewTable", Symbol.Add, () => NewTable(schema)));
+        }
+
+        if (CanCreateSchema)
+        {
+            menu.Items.Add(ObjectMenuItem(
+                "ObjectMenuNewSchema", Symbol.Add, async () => await NewSchemaAsync().ConfigureAwait(true)));
+        }
+
+        if (CanCreateDatabase)
+        {
+            menu.Items.Add(ObjectMenuItem(
+                Abilities.Keyspaces ? "ObjectMenuNewKeyspace" : "ObjectMenuNewDatabase",
+                Symbol.Add,
+                async () => await NewDatabaseAsync().ConfigureAwait(true)));
+        }
+
+        menu.ShowAt(ExplorerNewButton);
+    }
+
+    private async void OnExplorerRefresh(object sender, RoutedEventArgs e) =>
+        await RefreshAsync().ConfigureAwait(true);
+
+    private void OnExplorerCollapse(object sender, RoutedEventArgs e) => CollapseRows(Objects);
+
+    private void CollapseRows(IEnumerable<ObjectNode> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            node.StartsExpanded = false;
+            CollapseRows(node.Children);
+            if (ObjectTree.ContainerFromItem(node) is TreeViewItem row)
+            {
+                row.IsExpanded = false;
+            }
+        }
+    }
+
+    private ObjectNode? SelectedNode =>
+        ObjectTree.SelectedItem as ObjectNode ?? ObjectList.SelectedItem as ObjectNode;
+
+    private void OnObjectTreeSelectionChanged(TreeView sender, TreeViewSelectionChangedEventArgs args) =>
+        UpdateExplorerTools();
+
+    private void OnObjectListSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        UpdateExplorerTools();
+
+    private void UpdateExplorerTools()
+    {
+        var entry = SelectedNode?.Entry;
+        var canDdl = entry is not null
+            && (ObjectFolders.HasRows(entry.Kind) || ObjectFolders.HasDefinition(entry.Kind));
+        ExplorerDdlButton.IsEnabled = canDdl;
+        ExplorerDdlButton.Opacity = canDdl ? 1 : 0.45;
+    }
+
+    private void OnExplorerDdl(object sender, RoutedEventArgs e)
+    {
+        if (SelectedNode?.Entry is not { } entry)
+        {
+            return;
+        }
+
+        if (ObjectFolders.HasRows(entry.Kind))
+        {
+            OpenTable(entry)?.ShowDdl();
+        }
+        else if (ObjectFolders.HasDefinition(entry.Kind))
+        {
+            OpenDefinition(entry);
+        }
+    }
+
+    private void OnExplorerFilter(object sender, RoutedEventArgs e)
+    {
+        if (ObjectFilter.Visibility == Visibility.Visible)
+        {
+            ObjectFilter.Text = string.Empty;
+            ObjectFilter.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            FocusFilter();
+        }
+    }
+
+    // Breadcrumb left; the active console's caret, line ending, encoding, indent and Tx right.
+    private void UpdateStatusBar()
+    {
+        var parts = new List<string> { _connection.Name };
+        if (CurrentDatabase is { Length: > 0 } database
+            && !string.Equals(database, _connection.Name, StringComparison.Ordinal))
+        {
+            parts.Add(database);
+        }
+
+        if (ActiveTab is { } tab)
+        {
+            parts.Add(tab.Title);
+        }
+
+        BreadcrumbText.Text = string.Join("  >  ", parts);
+        var query = ActiveTab as QueryTabView;
+        CaretStatusText.Text = query?.CaretLabel ?? string.Empty;
+        LineEndingStatusText.Text = query?.LineEndingLabel ?? string.Empty;
+        EncodingStatusText.Text = query?.EncodingLabel ?? string.Empty;
+        IndentStatusText.Text = query?.IndentLabel ?? string.Empty;
+        TxStatusText.Text = query?.TxLabel ?? string.Empty;
+        var shown = query is null ? Visibility.Collapsed : Visibility.Visible;
+        CaretStatusText.Visibility = shown;
+        LineEndingStatusText.Visibility = shown;
+        EncodingStatusText.Visibility = shown;
+        IndentStatusText.Visibility = shown;
+        TxStatusText.Visibility = shown;
+    }
+
+    private void OnQueryStatusChanged(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(sender, ActiveTab))
+        {
+            UpdateStatusBar();
         }
     }
 
@@ -303,6 +492,8 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         ConnectingPanel.Visibility = Visibility.Collapsed;
         FailedPanel.Visibility = Visibility.Collapsed;
         WorkspaceGrid.Visibility = Visibility.Visible;
+        UpdateRailTools();
+        UpdateStatusBar();
         _listedOwnDatabase = null;
         if (adopted)
         {
@@ -778,8 +969,10 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         ObjectsPane.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         ObjectsSplitter.Visibility = ObjectsPane.Visibility;
         // A hidden pane's column has no width to keep, so its limits go with it.
-        ObjectsColumn.MinWidth = show ? ObjectPane.MinWidth : 0;
-        ObjectsColumn.Width = show ? new GridLength(_workbench.ObjectPaneWidth) : new GridLength(0);
+        ObjectsColumn.MinWidth = show ? Math.Max(ExplorerMinWidth, ObjectPane.MinWidth) : 0;
+        ObjectsColumn.Width = show
+            ? new GridLength(Math.Max(ExplorerMinWidth, _workbench.ObjectPaneWidth))
+            : new GridLength(0);
     }
 
     public void ReopenClosedTab()
@@ -1306,6 +1499,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             ToggleObjects();
         }
 
+        ObjectFilter.Visibility = Visibility.Visible;
         ObjectFilter.Focus(FocusState.Keyboard);
     }
 
@@ -1460,6 +1654,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             query.OpenFilesRequested += OnOpenFilesRequested;
             query.FileSaved += OnFileSaved;
             query.RunEnded += OnRunEnded;
+            query.EditorStatusChanged += OnQueryStatusChanged;
             query.TabCount = () => Tabs.TabItems.Count;
             query.TabCommandRequested += OnTabCommandRequested;
             AttachAssistant(query);
@@ -1555,6 +1750,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             query.OpenFilesRequested -= OnOpenFilesRequested;
             query.FileSaved -= OnFileSaved;
             query.RunEnded -= OnRunEnded;
+            query.EditorStatusChanged -= OnQueryStatusChanged;
             query.TabCount = static () => 0;
             query.TabCommandRequested -= OnTabCommandRequested;
             DetachAssistant(query);
@@ -1670,6 +1866,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         }
 
         UpdateElsewhereBar();
+        UpdateStatusBar();
         CommandsChanged?.Invoke(this, EventArgs.Empty);
         SessionChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -3116,6 +3313,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
 
     private void ShowDatabase()
     {
+        UpdateStatusBar();
         if (_session is not { Layout: not DatabaseLayout.OneDatabase } session)
         {
             DatabaseButton.Visibility = Visibility.Collapsed;
@@ -3491,6 +3689,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
 
     private void OnTabSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        UpdateStatusBar();
         ActiveTab?.FocusContent();
         _ = CheckFileAsync();
         UpdateElsewhereBar();

@@ -12956,4 +12956,19 @@ User: {4}</value>
   <data name="SchemaEyeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Hide this schema</value>
   </data>
+  <data name="ExplorerTitle.Text" xml:space="preserve">
+    <value>Database Explorer</value>
+  </data>
+  <data name="ExplorerCollapseAll" xml:space="preserve">
+    <value>Collapse all</value>
+  </data>
+  <data name="FormatQueryButton.Label" xml:space="preserve">
+    <value>Format query</value>
+  </data>
+  <data name="ConsoleStatusSpaces" xml:space="preserve">
+    <value>{0} spaces</value>
+  </data>
+  <data name="ConsoleStatusTabs" xml:space="preserve">
+    <value>{0}-wide tabs</value>
+  </data>
 </root>

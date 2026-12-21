@@ -6,6 +6,27 @@
     xmlns:local="using:TablePro.App.Views"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
 
+    <UserControl.Resources>
+        <Style x:Key="ExplorerToolButton" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="RailToolButton" TargetType="Button">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinWidth" Value="32" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
     <Grid>
         <StackPanel
             x:Name="ConnectingPanel"
@@ -54,14 +75,44 @@
         </StackPanel>
 
         <Grid x:Name="WorkspaceGrid" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="24" />
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="ObjectsColumn" Width="280" MinWidth="180" MaxWidth="640" />
+                <ColumnDefinition Width="40" />
+                <ColumnDefinition x:Name="ObjectsColumn" Width="280" MinWidth="220" MaxWidth="640" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition x:Name="SideColumn" Width="0" />
             </Grid.ColumnDefinitions>
 
+            <!-- Tool window rail, as DataGrip's: each button toggles a real pane or opens a terminal tab. -->
+            <Border
+                Background="{ThemeResource SidebarBackgroundBrush}"
+                BorderBrush="{ThemeResource ToolbarBorderBrush}"
+                BorderThickness="0,0,1,0">
+                <StackPanel Margin="0,4" Spacing="2">
+                    <Button x:Name="RailExplorerButton" AutomationProperties.AutomationId="RailExplorerButton" Click="OnRailExplorer" Style="{StaticResource RailToolButton}">
+                        <FontIcon FontSize="16" Glyph="&#xE1D3;" />
+                    </Button>
+                    <Button x:Name="RailHistoryButton" AutomationProperties.AutomationId="RailHistoryButton" Click="OnRailHistory" Style="{StaticResource RailToolButton}">
+                        <SymbolIcon Symbol="Clock" />
+                    </Button>
+                    <Button x:Name="RailSavedButton" AutomationProperties.AutomationId="RailSavedButton" Click="OnRailSaved" Style="{StaticResource RailToolButton}">
+                        <SymbolIcon Symbol="Bookmarks" />
+                    </Button>
+                    <Button x:Name="RailAssistantButton" AutomationProperties.AutomationId="RailAssistantButton" Click="OnRailAssistant" Style="{StaticResource RailToolButton}">
+                        <SymbolIcon Symbol="Favorite" />
+                    </Button>
+                    <Button x:Name="RailTerminalButton" AutomationProperties.AutomationId="RailTerminalButton" Click="OnRailTerminal" Style="{StaticResource RailToolButton}">
+                        <FontIcon FontSize="16" Glyph="&#xE756;" />
+                    </Button>
+                </StackPanel>
+            </Border>
+
             <Grid
                 x:Name="ObjectsPane"
+                Grid.Column="1"
                 Background="{ThemeResource SidebarBackgroundBrush}"
                 BorderBrush="{ThemeResource ToolbarBorderBrush}"
                 BorderThickness="0,0,1,0"
@@ -70,13 +121,49 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
+
+                <TextBlock
+                    x:Uid="ExplorerTitle"
+                    Margin="8,6,8,0"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    TextTrimming="CharacterEllipsis" />
+
+                <!-- Explorer mini toolbar, icon-only as DataGrip's; DDL follows the selected row. -->
+                <StackPanel Grid.Row="1" Margin="4,2,4,0" Orientation="Horizontal" Spacing="2">
+                    <Button x:Name="ExplorerNewButton" AutomationProperties.AutomationId="ExplorerNewButton" Click="OnExplorerNew" Style="{StaticResource ExplorerToolButton}">
+                        <SymbolIcon Symbol="Add" />
+                    </Button>
+                    <Button x:Name="ExplorerRefreshButton" AutomationProperties.AutomationId="ExplorerRefreshButton" Click="OnExplorerRefresh" Style="{StaticResource ExplorerToolButton}">
+                        <SymbolIcon Symbol="Refresh" />
+                    </Button>
+                    <Button x:Name="ExplorerCollapseButton" AutomationProperties.AutomationId="ExplorerCollapseButton" Click="OnExplorerCollapse" Style="{StaticResource ExplorerToolButton}">
+                        <FontIcon FontSize="14" Glyph="&#xE70E;" />
+                    </Button>
+                    <Button
+                        x:Name="ExplorerDdlButton"
+                        AutomationProperties.AutomationId="ExplorerDdlButton"
+                        Click="OnExplorerDdl"
+                        IsEnabled="False"
+                        Opacity="0.45"
+                        Style="{StaticResource ExplorerToolButton}"
+                        Width="36">
+                        <TextBlock x:Name="ExplorerDdlText" FontSize="11" />
+                    </Button>
+                    <Button x:Name="ExplorerFilterButton" AutomationProperties.AutomationId="ExplorerFilterButton" Click="OnExplorerFilter" Style="{StaticResource ExplorerToolButton}">
+                        <SymbolIcon Symbol="Filter" />
+                    </Button>
+                </StackPanel>
 
                 <!-- The database the pane browses; its menu is read from the server each time it opens. -->
                 <DropDownButton
                     x:Name="DatabaseButton"
-                    Margin="8,8,8,0"
+                    Grid.Row="2"
+                    Margin="8,4,8,0"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Left"
                     AutomationProperties.AutomationId="DatabaseButton"
@@ -91,13 +178,14 @@
                 <AutoSuggestBox
                     x:Uid="ObjectFilter"
                     x:Name="ObjectFilter"
-                    Grid.Row="1"
-                    Margin="8,8,8,4"
+                    Grid.Row="3"
+                    Margin="8,4,8,4"
+                    Visibility="Collapsed"
                     AutomationProperties.AutomationId="ObjectFilter"
                     QueryIcon="Find"
                     TextChanged="OnFilterChanged" />
 
-                <Grid x:Name="ListHeader" Grid.Row="2" Margin="8,0,8,4" Visibility="Collapsed">
+                <Grid x:Name="ListHeader" Grid.Row="4" Margin="8,0,8,4" Visibility="Collapsed">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -117,7 +205,8 @@
                 <TreeView
                     x:Name="ObjectTree"
                     x:Uid="ObjectTree"
-                    Grid.Row="3"
+                    Grid.Row="5"
+                    SelectionChanged="OnObjectTreeSelectionChanged"
                     AutomationProperties.AutomationId="ObjectTree"
                     CanDragItems="False"
                     CanReorderItems="False"
@@ -172,7 +261,8 @@
                 <ListView
                     x:Name="ObjectList"
                     x:Uid="ObjectList"
-                    Grid.Row="3"
+                    Grid.Row="5"
+                    SelectionChanged="OnObjectListSelectionChanged"
                     AutomationProperties.AutomationId="ObjectList"
                     ContextRequested="OnObjectListContextRequested"
                     IsItemClickEnabled="True"
@@ -204,14 +294,14 @@
 
                 <TextBlock
                     x:Name="NoMatchesText"
-                    Grid.Row="3"
+                    Grid.Row="5"
                     Margin="16"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap"
                     Visibility="Collapsed" />
             </Grid>
 
-            <Grid Grid.Column="1">
+            <Grid Grid.Column="2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -307,7 +397,8 @@
                     TabCloseRequested="OnTabCloseRequested"
                     TabTearOutRequested="OnTabTearOutRequested"
                     TabTearOutWindowRequested="OnTabTearOutWindowRequested"
-                    TabWidthMode="Equal"
+                    CloseButtonOverlayMode="OnPointerOver"
+                    TabWidthMode="SizeToContent"
                     Background="{ThemeResource TabBarBackgroundBrush}"
                     VerticalAlignment="Stretch" />
             </Grid>
@@ -315,7 +406,7 @@
             <!-- Closed by default; View > Show query history or Show saved queries opens one of them beside the tabs. -->
             <Border
                 x:Name="SideHost"
-                Grid.Column="2"
+                Grid.Column="3"
                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                 BorderThickness="1,0,0,0"
                 Visibility="Collapsed" />
@@ -324,7 +415,7 @@
             <toolkit:GridSplitter
                 x:Name="ObjectsSplitter"
                 x:Uid="ObjectsSplitter"
-                Grid.Column="1"
+                Grid.Column="2"
                 Width="16"
                 HorizontalAlignment="Left"
                 AutomationProperties.AutomationId="ObjectsSplitter"
@@ -334,6 +425,35 @@
                     <TranslateTransform X="-7" />
                 </toolkit:GridSplitter.RenderTransform>
             </toolkit:GridSplitter>
+
+            <!-- Slim status bar: breadcrumb left; the active console's caret and settings right. -->
+            <Border
+                Grid.Row="1"
+                Grid.ColumnSpan="4"
+                Background="{ThemeResource ToolbarBackgroundBrush}"
+                BorderBrush="{ThemeResource ToolbarBorderBrush}"
+                BorderThickness="0,1,0,0">
+                <Grid Margin="8,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        x:Name="BreadcrumbText"
+                        AutomationProperties.AutomationId="BreadcrumbText"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextTrimming="CharacterEllipsis" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                        <TextBlock x:Name="CaretStatusText" AutomationProperties.AutomationId="CaretStatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="LineEndingStatusText" AutomationProperties.AutomationId="LineEndingStatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="EncodingStatusText" AutomationProperties.AutomationId="EncodingStatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="IndentStatusText" AutomationProperties.AutomationId="IndentStatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="TxStatusText" AutomationProperties.AutomationId="TxStatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>

@@ -7,6 +7,31 @@
     xmlns:local="using:TablePro.App.Views"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
 
+    <UserControl.Resources>
+        <Style x:Key="EditorToolButton" TargetType="AppBarButton">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="LabelPosition" Value="Collapsed" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="EditorTextToolButton" TargetType="AppBarButton">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="LabelPosition" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="EditorToolSeparator" TargetType="Border">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{ThemeResource ToolbarBorderBrush}" />
+        </Style>
+    </UserControl.Resources>
+
     <Grid>
         <!-- Vim's mode badge, colored by mode as the macOS editor bar colors it. -->
         <VisualStateManager.VisualStateGroups>
@@ -47,22 +72,68 @@
             <RowDefinition Height="*" MinHeight="96" />
         </Grid.RowDefinitions>
 
-        <CommandBar
+        <!-- DataGrip's console toolbar: icon groups left, Playground and the schema right. -->
+        <Border
             x:Name="Commands"
             x:Uid="QueryCommands"
             AutomationProperties.AutomationId="QueryCommands"
             Background="{ThemeResource ToolbarBackgroundBrush}"
             BorderBrush="{ThemeResource ToolbarBorderBrush}"
-            BorderThickness="0,0,0,1"
-            DefaultLabelPosition="Right"
-            IsDynamicOverflowEnabled="True"
-            VerticalContentAlignment="Center">
-            <CommandBar.Content>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            BorderThickness="0,0,0,1">
+            <Grid Height="36" Padding="4,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                    <AppBarButton x:Uid="RunButton" x:Name="RunButton" AutomationProperties.AutomationId="RunButton" Icon="Play" Click="OnRun" Style="{StaticResource EditorToolButton}" />
+                    <!-- No PL/SQL debugger backend yet; shown disabled with its reason, as DataGrip places it. -->
+                    <AppBarButton x:Uid="DebugButton" x:Name="DebugButton" AutomationProperties.AutomationId="DebugButton" IsEnabled="False" Opacity="0.45" Style="{StaticResource EditorToolButton}">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xEBE8;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                    <!-- The engine's EXPLAIN variants; hidden where it has none, its menu is set in code. -->
+                    <AppBarButton x:Uid="ExplainButton" x:Name="ExplainButton" AutomationProperties.AutomationId="ExplainButton" Click="OnExplain" Visibility="Collapsed" Style="{StaticResource EditorToolButton}">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE9D9;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton x:Uid="StopButton" x:Name="StopButton" AutomationProperties.AutomationId="StopButton" Icon="Stop" IsEnabled="False" Opacity="0.45" Click="OnStop" Style="{StaticResource EditorToolButton}" />
+                    <Border Style="{StaticResource EditorToolSeparator}" />
+                    <AppBarButton x:Uid="HistoryToolbarButton" x:Name="HistoryToolbarButton" AutomationProperties.AutomationId="HistoryToolbarButton" Click="OnHistoryToolbar" Style="{StaticResource EditorToolButton}">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE81C;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton x:Uid="ConsoleSettingsButton" x:Name="ConsoleSettingsButton" AutomationProperties.AutomationId="ConsoleSettingsButton" Icon="Setting" Click="OnConsoleSettings" Style="{StaticResource EditorToolButton}" />
+                    <Border Style="{StaticResource EditorToolSeparator}" />
+                    <!-- The transaction this console holds, as DataGrip's Tx indicator; its label and menu are set in code. -->
+                    <AppBarButton x:Uid="TxButton" x:Name="TxButton" AutomationProperties.AutomationId="TxButton" Click="OnTx" Style="{StaticResource EditorTextToolButton}">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE8AB;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                    <!-- Always shown, enabled only while this console holds a transaction it may end. -->
+                    <AppBarButton x:Uid="CommitToolbarButton" x:Name="CommitToolbarButton" AutomationProperties.AutomationId="CommitToolbarButton" Icon="Accept" IsEnabled="False" Opacity="0.45" Click="OnCommit" Style="{StaticResource EditorToolButton}" />
+                    <AppBarButton x:Uid="RollbackToolbarButton" x:Name="RollbackToolbarButton" AutomationProperties.AutomationId="RollbackToolbarButton" Icon="Undo" IsEnabled="False" Opacity="0.45" Click="OnRollBack" Style="{StaticResource EditorToolButton}" />
+                    <Border Style="{StaticResource EditorToolSeparator}" />
+                    <AppBarButton x:Uid="FormatQueryButton" x:Name="FormatQueryButton" AutomationProperties.AutomationId="FormatQueryButton" Click="OnFormatQuery" Style="{StaticResource EditorToolButton}">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE943;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                    <Border Style="{StaticResource EditorToolSeparator}" />
+                    <AppBarButton x:Uid="ExportTableButton" x:Name="ExportButton" AutomationProperties.AutomationId="ResultExportButton" Icon="Download" Click="OnExport" Style="{StaticResource EditorToolButton}" />
+                    <AppBarButton x:Uid="NewConsoleButton" x:Name="NewConsoleButton" AutomationProperties.AutomationId="NewConsoleButton" Icon="Add" Click="OnNewConsole" Style="{StaticResource EditorToolButton}" />
+                    <!-- Services needs a services backend; disabled with its reason rather than a dead click. -->
+                    <AppBarButton x:Uid="ServicesButton" x:Name="ServicesButton" AutomationProperties.AutomationId="ServicesButton" IsEnabled="False" Opacity="0.45" Style="{StaticResource EditorToolButton}">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE713;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                    <!-- Shown while the result's rows edit, as a table tab's; Ctrl+S in the grid saves them. -->
+                    <Border x:Name="EditSeparator" Style="{StaticResource EditorToolSeparator}" Visibility="Collapsed" />
+                    <AppBarButton x:Uid="AddRowButton" x:Name="AddRowButton" AutomationProperties.AutomationId="ResultAddRowButton" Icon="Add" IsEnabled="False" Click="OnAddRow" Visibility="Collapsed" Style="{StaticResource EditorToolButton}" />
+                    <AppBarButton x:Uid="DuplicateRowButton" x:Name="DuplicateRowButton" AutomationProperties.AutomationId="ResultDuplicateRowButton" Icon="Copy" IsEnabled="False" Click="OnDuplicateRow" Visibility="Collapsed" Style="{StaticResource EditorToolButton}" />
+                    <AppBarButton x:Uid="DeleteRowsButton" x:Name="DeleteRowsButton" AutomationProperties.AutomationId="ResultDeleteRowsButton" Icon="Delete" IsEnabled="False" Click="OnDeleteRows" Visibility="Collapsed" Style="{StaticResource EditorToolButton}" />
+                    <AppBarButton x:Uid="SaveChangesButton" x:Name="SaveChangesButton" AutomationProperties.AutomationId="ResultSaveChangesButton" Icon="Save" IsEnabled="False" Click="OnSaveChanges" Visibility="Collapsed" Style="{StaticResource EditorToolButton}" />
+                    <AppBarButton x:Uid="DiscardChangesButton" x:Name="DiscardChangesButton" AutomationProperties.AutomationId="ResultDiscardChangesButton" Icon="Undo" IsEnabled="False" Click="OnDiscardChanges" Visibility="Collapsed" Style="{StaticResource EditorToolButton}" />
+                    <AppBarButton x:Uid="ResultEditPreviewButton" x:Name="PreviewSqlButton" AutomationProperties.AutomationId="ResultPreviewSqlButton" Icon="Preview" IsEnabled="False" Click="OnPreviewSql" Visibility="Collapsed" Style="{StaticResource EditorToolButton}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="8,0" Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Shown while Vim mode is on: the mode, or the command line being typed, then the keys still pending. -->
                     <Border
                         x:Name="VimBadge"
-                        Margin="12,0,0,0"
                         Padding="6,1"
                         VerticalAlignment="Center"
                         Background="{ThemeResource SubtleFillColorSecondaryBrush}"
@@ -89,61 +160,32 @@
                         Visibility="Collapsed" />
                     <TextBlock
                         x:Name="StatusText"
-                        Margin="12,0"
+                        Margin="4,0,0,0"
+                        MaxWidth="420"
                         VerticalAlignment="Center"
                         AutomationProperties.AutomationId="QueryStatus"
                         AutomationProperties.LiveSetting="Polite"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Style="{StaticResource CaptionTextBlockStyle}" />
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextTrimming="CharacterEllipsis" />
                 </StackPanel>
-            </CommandBar.Content>
-            <AppBarButton x:Uid="RunButton" x:Name="RunButton" AutomationProperties.AutomationId="RunButton" Icon="Play" Click="OnRun" />
-            <!-- No PL/SQL debugger backend yet; shown disabled with its reason, as DataGrip places it. -->
-            <AppBarButton x:Uid="DebugButton" x:Name="DebugButton" AutomationProperties.AutomationId="DebugButton" IsEnabled="False">
-                <AppBarButton.Icon><FontIcon Glyph="&#xEBE8;" /></AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton x:Uid="StopButton" x:Name="StopButton" AutomationProperties.AutomationId="StopButton" Icon="Stop" IsEnabled="False" Click="OnStop" />
-            <AppBarButton x:Uid="HistoryToolbarButton" x:Name="HistoryToolbarButton" AutomationProperties.AutomationId="HistoryToolbarButton" Click="OnHistoryToolbar">
-                <AppBarButton.Icon><FontIcon Glyph="&#xE81C;" /></AppBarButton.Icon>
-            </AppBarButton>
-            <!-- The engine's EXPLAIN variants; hidden where it has none, its menu is set in code. -->
-            <AppBarButton x:Uid="ExplainButton" x:Name="ExplainButton" AutomationProperties.AutomationId="ExplainButton" Click="OnExplain" Visibility="Collapsed">
-                <AppBarButton.Icon><FontIcon Glyph="&#xE9D9;" /></AppBarButton.Icon>
-            </AppBarButton>
-            <!-- The transaction this console holds, as DataGrip's Tx indicator; its label and menu are set in code. -->
-            <AppBarButton x:Uid="TxButton" x:Name="TxButton" AutomationProperties.AutomationId="TxButton" Click="OnTx">
-                <AppBarButton.Icon><FontIcon Glyph="&#xE8AB;" /></AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton x:Uid="CommitToolbarButton" x:Name="CommitToolbarButton" AutomationProperties.AutomationId="CommitToolbarButton" Icon="Accept" Click="OnCommit" Visibility="Collapsed" />
-            <AppBarButton x:Uid="RollbackToolbarButton" x:Name="RollbackToolbarButton" AutomationProperties.AutomationId="RollbackToolbarButton" Icon="Undo" Click="OnRollBack" Visibility="Collapsed" />
-            <!-- Shown where the server has more than one database or schema; its label and its menu are set in code. -->
-            <AppBarButton
-                x:Uid="QueryDatabaseButton"
-                x:Name="DatabaseButton"
-                AutomationProperties.AutomationId="QueryDatabaseButton"
-                Click="OnDatabase"
-                Visibility="Collapsed">
-                <AppBarButton.Icon><FontIcon Glyph="&#xE1D3;" /></AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton x:Uid="ConsoleSettingsButton" x:Name="ConsoleSettingsButton" AutomationProperties.AutomationId="ConsoleSettingsButton" Icon="Setting" Click="OnConsoleSettings" />
-            <!-- Services needs a services backend; disabled with its reason rather than a dead click. -->
-            <AppBarButton x:Uid="ServicesButton" x:Name="ServicesButton" AutomationProperties.AutomationId="ServicesButton" IsEnabled="False">
-                <AppBarButton.Icon><FontIcon Glyph="&#xE713;" /></AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton x:Uid="ExportTableButton" x:Name="ExportButton" AutomationProperties.AutomationId="ResultExportButton" Icon="Download" Click="OnExport" />
-            <AppBarButton x:Uid="PlaygroundButton" x:Name="PlaygroundButton" AutomationProperties.AutomationId="PlaygroundButton" Click="OnPlayground">
-                <AppBarButton.Icon><FontIcon Glyph="&#xE756;" /></AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton x:Uid="NewConsoleButton" x:Name="NewConsoleButton" AutomationProperties.AutomationId="NewConsoleButton" Icon="Add" Click="OnNewConsole" />
-            <!-- Shown while the result's rows edit, as a table tab's; Ctrl+S in the grid saves them. -->
-            <AppBarSeparator x:Name="EditSeparator" Visibility="Collapsed" />
-            <AppBarButton x:Uid="AddRowButton" x:Name="AddRowButton" AutomationProperties.AutomationId="ResultAddRowButton" Icon="Add" IsEnabled="False" Click="OnAddRow" Visibility="Collapsed" />
-            <AppBarButton x:Uid="DuplicateRowButton" x:Name="DuplicateRowButton" AutomationProperties.AutomationId="ResultDuplicateRowButton" Icon="Copy" IsEnabled="False" Click="OnDuplicateRow" Visibility="Collapsed" />
-            <AppBarButton x:Uid="DeleteRowsButton" x:Name="DeleteRowsButton" AutomationProperties.AutomationId="ResultDeleteRowsButton" Icon="Delete" IsEnabled="False" Click="OnDeleteRows" Visibility="Collapsed" />
-            <AppBarButton x:Uid="SaveChangesButton" x:Name="SaveChangesButton" AutomationProperties.AutomationId="ResultSaveChangesButton" Icon="Save" IsEnabled="False" Click="OnSaveChanges" Visibility="Collapsed" />
-            <AppBarButton x:Uid="DiscardChangesButton" x:Name="DiscardChangesButton" AutomationProperties.AutomationId="ResultDiscardChangesButton" Icon="Undo" IsEnabled="False" Click="OnDiscardChanges" Visibility="Collapsed" />
-            <AppBarButton x:Uid="ResultEditPreviewButton" x:Name="PreviewSqlButton" AutomationProperties.AutomationId="ResultPreviewSqlButton" Icon="Preview" IsEnabled="False" Click="OnPreviewSql" Visibility="Collapsed" />
-        </CommandBar>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                    <AppBarButton x:Uid="PlaygroundButton" x:Name="PlaygroundButton" AutomationProperties.AutomationId="PlaygroundButton" Click="OnPlayground" Style="{StaticResource EditorTextToolButton}">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE756;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                    <!-- Shown where the server has more than one database or schema; its label and its menu are set in code. -->
+                    <AppBarButton
+                        x:Uid="QueryDatabaseButton"
+                        x:Name="DatabaseButton"
+                        AutomationProperties.AutomationId="QueryDatabaseButton"
+                        Click="OnDatabase"
+                        Visibility="Collapsed"
+                        Style="{StaticResource EditorTextToolButton}">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE1D3;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                </StackPanel>
+            </Grid>
+        </Border>
 
         <editor:SqlEditor x:Name="SqlText" Grid.Row="1" AutomationProperties.AutomationId="SqlEditor" />
 

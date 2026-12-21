@@ -75,7 +75,11 @@ public sealed partial class WorkspaceView
         CommandsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnSettingsChanged(object? sender, EventArgs e) => AssistantChanged();
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        AssistantChanged();
+        UpdateRailTools();
+    }
 
     // Subscribed for the pane's life, not the workspace's time on screen: a reply on its way while Settings shows must
     // still stop when the provider is turned off or moved.

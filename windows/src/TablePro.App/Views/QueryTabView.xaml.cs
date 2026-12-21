@@ -40,6 +40,9 @@ public sealed partial class QueryTabView
     private bool _closed;
     private DiskChange _diskChange;
 
+    // As read from the file, since the model does not report a reload's or Save As's encoding back.
+    private readonly SqlFileEncoding _encoding;
+
     // A file is read by the workspace off the UI thread and handed in as onDisk; a restored file tab shows its session
     // text and reads its file once it is in the strip (QueryTab.LoadRestoredFileAsync).
     internal QueryTabView(
@@ -58,6 +61,7 @@ public sealed partial class QueryTabView
         bool? wrapText = null)
     {
         _share = share;
+        _encoding = onDisk?.Format.Encoding ?? SqlFileEncoding.Utf8;
         var engineId = share.Session.EngineId;
         _explainVariants = QueryPlans.VariantsFor(engineId);
         var restoring = filePath is not null && onDisk is null;
@@ -127,6 +131,8 @@ public sealed partial class QueryTabView
         _rows = new GridRowsClipboard(Results, _model, text => StatusText.Text = text, grid.CommitEdit, RefusalText);
         SqlText.ContextMenuOpening += OnEditorMenuOpening;
         SqlText.TextChanged += OnTextChanged;
+        SqlText.Model.SelectionsChanged += (_, _) => EditorStatusChanged?.Invoke(this, EventArgs.Empty);
+        SetToolEnabled(FormatQueryButton, SqlText.CanFormat);
         SqlText.FilesDropped += (_, paths) => OpenFilesRequested?.Invoke(this, paths);
         SqlText.VimStatusChanged += (_, _) => ShowVimStatus();
         SqlText.VimCommand += OnVimCommand;
@@ -258,6 +264,33 @@ public sealed partial class QueryTabView
 
     // A share sends the rows as the server holds them, so it waits for the result's edits to be saved or dropped.
     internal bool HasPendingRows => _model.HasPendingRows;
+
+    // The caret, the line ending or the transaction moved; the workspace's status bar reads them again.
+    internal event EventHandler? EditorStatusChanged;
+
+    internal string CaretLabel
+    {
+        get
+        {
+            var (line, column) = SqlText.Document.GetPosition(SqlText.Model.Primary.Active);
+            return $"{line + 1}:{column + 1}";
+        }
+    }
+
+    internal string LineEndingLabel => SqlText.Document.LineEnding switch
+    {
+        TablePro.Editor.Model.LineEnding.Lf => "LF",
+        TablePro.Editor.Model.LineEnding.Cr => "CR",
+        _ => "CRLF",
+    };
+
+    internal string EncodingLabel => EncodingName(_encoding);
+
+    internal string IndentLabel => SqlText.Model.Options.InsertSpaces
+        ? Strings.Format("ConsoleStatusSpaces", SqlText.Model.Options.TabSize)
+        : Strings.Format("ConsoleStatusTabs", SqlText.Model.Options.TabSize);
+
+    internal string TxLabel => TxButton.Label;
 
     // The SQL whose results the grid shows.
     internal string? LastStatement => _model.LastStatement;
@@ -451,8 +484,15 @@ public sealed partial class QueryTabView
 
     void IQueryTabView.ShowRunning(bool running)
     {
-        RunButton.IsEnabled = !running && !_model.IsSavingRows;
-        StopButton.IsEnabled = running;
+        SetToolEnabled(RunButton, !running && !_model.IsSavingRows);
+        SetToolEnabled(StopButton, running);
+    }
+
+    // A disabled tool dims past the template's own dimming, as DataGrip's toolbar reads.
+    private static void SetToolEnabled(AppBarButton button, bool enabled)
+    {
+        button.IsEnabled = enabled;
+        button.Opacity = enabled ? 1 : 0.45;
     }
 
     // Cancel is the answer Enter gives, and every statement shows in full, as the Linux app asks.
@@ -600,7 +640,7 @@ public sealed partial class QueryTabView
 
     void IResultEditView.ShowSaving(bool saving)
     {
-        RunButton.IsEnabled = !saving && !_model.IsRunning;
+        SetToolEnabled(RunButton, !saving && !_model.IsRunning);
         StatusText.Text = saving ? Strings.Get("StatusSaving") : _resultsStatus;
     }
 
@@ -845,8 +885,9 @@ public sealed partial class QueryTabView
             : Strings.Format("TxLabel", word);
         AutomationProperties.SetName(TxButton, TxButton.Label);
         var held = WorkspaceNotices.Holds(state);
-        CommitToolbarButton.Visibility = held && canCommit ? Visibility.Visible : Visibility.Collapsed;
-        RollbackToolbarButton.Visibility = held ? Visibility.Visible : Visibility.Collapsed;
+        SetToolEnabled(CommitToolbarButton, held && canCommit);
+        SetToolEnabled(RollbackToolbarButton, held);
+        EditorStatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnTx(object sender, RoutedEventArgs e)
@@ -1347,9 +1388,30 @@ public sealed partial class QueryTabView
     {
         ToolTipService.SetToolTip(RunButton, DisplaySettings.Tip(RunButton.Label, "executeAllStatements"));
         ToolTipService.SetToolTip(StopButton, DisplaySettings.Tip(StopButton.Label, "cancelQuery"));
+        ToolTipService.SetToolTip(
+            HistoryToolbarButton, DisplaySettings.Tip(HistoryToolbarButton.Label, "toggleHistory"));
+        ToolTipService.SetToolTip(
+            ConsoleSettingsButton, DisplaySettings.Tip(ConsoleSettingsButton.Label, "showSettings"));
+        ToolTipService.SetToolTip(CommitToolbarButton, CommitToolbarButton.Label);
+        ToolTipService.SetToolTip(RollbackToolbarButton, RollbackToolbarButton.Label);
+        ToolTipService.SetToolTip(FormatQueryButton, DisplaySettings.Tip(FormatQueryButton.Label, "formatQuery"));
+        ToolTipService.SetToolTip(ExportButton, DisplaySettings.Tip(ExportButton.Label, "exportResults"));
+        ToolTipService.SetToolTip(PlaygroundButton, PlaygroundButton.Label);
+        ToolTipService.SetToolTip(AddRowButton, DisplaySettings.Tip(AddRowButton.Label, "addRow"));
+        ToolTipService.SetToolTip(DuplicateRowButton, DisplaySettings.Tip(DuplicateRowButton.Label, "duplicateRow"));
+        ToolTipService.SetToolTip(DeleteRowsButton, DeleteRowsButton.Label);
         ToolTipService.SetToolTip(SaveChangesButton, DisplaySettings.Tip(SaveChangesButton.Label, "saveChanges"));
+        ToolTipService.SetToolTip(
+            DiscardChangesButton, DisplaySettings.Tip(DiscardChangesButton.Label, "discardChanges"));
+        ToolTipService.SetToolTip(PreviewSqlButton, DisplaySettings.Tip(PreviewSqlButton.Label, "previewSQL"));
     }
     private void OnRun(object sender, RoutedEventArgs e) => Run();
+
+    private async void OnFormatQuery(object sender, RoutedEventArgs e)
+    {
+        SqlText.Focus(FocusState.Programmatic);
+        await SqlText.FormatAsync().ConfigureAwait(true);
+    }
 
     // :w runs the query, as the macOS editor's does.
     private void OnVimCommand(object? sender, string command)
