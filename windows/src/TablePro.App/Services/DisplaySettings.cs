@@ -44,6 +44,7 @@ internal static class DisplaySettings
         if (keysMoved
             || before.EditorFontSize != settings.EditorFontSize
             || before.EditorFontFamily != settings.EditorFontFamily
+            || before.EditorFontWeight != settings.EditorFontWeight
             || before.WordWrap != settings.WordWrap
             || before.CodeFolding != settings.CodeFolding
             || before.OracleUppercaseKeywords != settings.OracleUppercaseKeywords
@@ -83,6 +84,7 @@ internal static class DisplaySettings
         {
             editor.EditorFontFamily = s_current.EditorFontFamily;
             editor.EditorFontSize = (float)s_current.EditorFontSize;
+            editor.EditorFontWeight = (int)s_current.EditorFontWeight;
             editor.WordWrap = s_current.WordWrap;
             editor.IsFoldingEnabled = s_current.CodeFolding;
             editor.OracleUppercaseKeywords = s_current.OracleUppercaseKeywords;

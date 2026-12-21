@@ -61,10 +61,10 @@ internal sealed unsafe class TextLayouts : IDisposable
     private IDWriteTextFormat* _gutterFormat;
     private long _frame;
 
-    public TextLayouts(IDWriteFactory* factory, string? family, float fontSize, int tabSize)
+    public TextLayouts(IDWriteFactory* factory, string? family, float fontSize, int tabSize, int fontWeight = 400)
     {
         _factory = factory;
-        Configure(family, fontSize, tabSize);
+        Configure(family, fontSize, tabSize, fontWeight);
     }
 
     // Not cached; the caller releases it.
@@ -92,7 +92,7 @@ internal sealed unsafe class TextLayouts : IDisposable
 
     public int CreatedThisFrame { get; private set; }
 
-    public void Configure(string? family, float fontSize, int tabSize)
+    public void Configure(string? family, float fontSize, int tabSize, int fontWeight = 400)
     {
         Clear();
         NativeCom.Release(ref _format);
@@ -101,8 +101,8 @@ internal sealed unsafe class TextLayouts : IDisposable
         var changed = picked != FamilyName;
         FamilyName = picked;
         FontSize = fontSize;
-        _format = CreateFormat(fontSize);
-        _gutterFormat = CreateFormat(fontSize * 0.92f);
+        _format = CreateFormat(fontSize, fontWeight);
+        _gutterFormat = CreateFormat(fontSize * 0.92f, fontWeight);
         _gutterFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
 
         var probe = CreateLayout("M", _format);
@@ -181,10 +181,6 @@ internal sealed unsafe class TextLayouts : IDisposable
             {
                 layout->SetDrawingEffect((IUnknown*)brush, range);
             }
-            if (brushes.IsBold(run.Kind))
-            {
-                layout->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, range);
-            }
         }
         var entry = new LineLayout
         {
@@ -250,13 +246,13 @@ internal sealed unsafe class TextLayouts : IDisposable
         return layout;
     }
 
-    private IDWriteTextFormat* CreateFormat(float size)
+    private IDWriteTextFormat* CreateFormat(float size, int fontWeight)
     {
         IDWriteTextFormat* format;
         fixed (char* family = FamilyName)
         fixed (char* locale = "en-us")
         {
-            NativeCom.Check(_factory->CreateTextFormat(family, null, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+            NativeCom.Check(_factory->CreateTextFormat(family, null, (DWRITE_FONT_WEIGHT)fontWeight, DWRITE_FONT_STYLE_NORMAL,
                 DWRITE_FONT_STRETCH_NORMAL, size, locale, &format));
         }
         format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -271,6 +267,4 @@ internal readonly record struct StyleRun(int Start, int Length, byte Kind);
 internal unsafe interface IStyleBrushes
 {
     ID2D1Brush* For(byte kind);
-
-    bool IsBold(byte kind);
 }

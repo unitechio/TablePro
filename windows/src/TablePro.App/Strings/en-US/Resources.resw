@@ -4819,6 +4819,24 @@ New fingerprint: {2}</value>
   <data name="FontFamilyDefault" xml:space="preserve">
     <value>Default (Cascadia Mono)</value>
   </data>
+  <data name="FontWeightCard.Header" xml:space="preserve">
+    <value>Font weight</value>
+  </data>
+  <data name="FontWeightCard.Description" xml:space="preserve">
+    <value>How thick the SQL editor text draws, keywords included</value>
+  </data>
+  <data name="FontWeightBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Editor font weight</value>
+  </data>
+  <data name="FontWeightLight.Content" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="FontWeightNormal.Content" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="FontWeightMedium.Content" xml:space="preserve">
+    <value>Medium</value>
+  </data>
   <data name="WordWrapCard.Header" xml:space="preserve">
     <value>Word wrap</value>
   </data>

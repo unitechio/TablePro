@@ -128,6 +128,18 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
+    public void TheEditorFontWeightStartsNormalAndAnUnknownWeightFallsBackToIt()
+    {
+        var path = File("settings.json");
+        Assert.Equal(EditorFontWeight.Normal, new SettingsStore(path).Load().EditorFontWeight);
+        var store = new SettingsStore(path);
+        store.Save(new AppSettings { EditorFontWeight = EditorFontWeight.Light });
+        Assert.Equal(EditorFontWeight.Light, store.Load().EditorFontWeight);
+        System.IO.File.WriteAllText(path, """{ "editorFontWeight": 900 }""");
+        Assert.Equal(EditorFontWeight.Normal, store.Load().EditorFontWeight);
+    }
+
+    [Fact]
     public void AFileThatNamesSomeValuesKeepsTheDefaultsForTheRest()
     {
         var path = File("settings.json");

@@ -137,6 +137,7 @@ public sealed partial class SettingsView : UserControl
             .OfType<ComboBoxItem>()
             .First(item => item.Tag is long threshold && threshold == settings.CountRowsIfEstimateLessThan);
         FillFamilies(FontFamilyBox, SqlEditor.InstalledFontFamilies(monospacedOnly: true), settings.EditorFontFamily, "FontFamilyDefault");
+        SelectTag(FontWeightBox, settings.EditorFontWeight.ToString());
         WordWrapSwitch.IsOn = settings.WordWrap;
         StatementSwitch.IsOn = settings.HighlightCurrentStatement;
         FoldingSwitch.IsOn = settings.CodeFolding;
@@ -361,6 +362,15 @@ public sealed partial class SettingsView : UserControl
         if (!_loading && FontFamilyBox.SelectedItem is ComboBoxItem { Tag: string family })
         {
             _workbench.UpdateSettings(settings => settings with { EditorFontFamily = family.Length == 0 ? null : family });
+        }
+    }
+
+    private void OnFontWeightChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && FontWeightBox.SelectedItem is ComboBoxItem { Tag: string tag }
+            && Enum.TryParse<EditorFontWeight>(tag, out var weight))
+        {
+            _workbench.UpdateSettings(settings => settings with { EditorFontWeight = weight });
         }
     }
 

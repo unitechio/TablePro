@@ -6,8 +6,6 @@ namespace TablePro.Editor.Rendering;
 
 internal sealed unsafe class Brushes : IStyleBrushes, IDisposable
 {
-    private const byte KeywordKind = 1;
-
     private readonly List<nint> _owned = [];
     private readonly ID2D1Brush*[] _syntax;
 
@@ -64,8 +62,6 @@ internal sealed unsafe class Brushes : IStyleBrushes, IDisposable
         }
         return kind < _syntax.Length ? _syntax[kind] : null;
     }
-
-    public bool IsBold(byte kind) => kind == KeywordKind && !Palette.HighContrast;
 
     public void Dispose()
     {

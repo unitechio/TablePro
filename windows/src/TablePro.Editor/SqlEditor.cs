@@ -51,6 +51,7 @@ public sealed partial class SqlEditor : UserControl, IDisposable
     private bool _loaded;
     private float _fontSize = DefaultFontSize;
     private string? _fontFamily;
+    private int _fontWeight = 400;
     private float _zoom = 1;
     private string _composition = string.Empty;
     private int _compositionCaret;
@@ -213,6 +214,19 @@ public sealed partial class SqlEditor : UserControl, IDisposable
         }
     }
 
+    // The weight every run draws at, keywords included: 300 Light, 400 Normal, 500 Medium.
+    public int EditorFontWeight
+    {
+        get => _fontWeight;
+        set
+        {
+            _fontWeight = value is 300 or 500 ? value : 400;
+            ConfigureLayouts();
+            UpdateScrollBars();
+            Invalidate();
+        }
+    }
+
     internal string FontFamilyInUse =>
         _layouts?.FamilyName ?? FontFamilies.Pick(_fontFamily, FontFamilies.EditorFallbacks);
 
@@ -359,7 +373,7 @@ public sealed partial class SqlEditor : UserControl, IDisposable
         if (_device is null)
         {
             _device = new GraphicsDevice(PreferSoftwareRendering);
-            _layouts = new TextLayouts(_device.DWrite, _fontFamily, EditorFontSize * _zoom, _model.Options.TabSize);
+            _layouts = new TextLayouts(_device.DWrite, _fontFamily, EditorFontSize * _zoom, _model.Options.TabSize, _fontWeight);
             RebuildBrushes();
             UpdateWrap();
             UpdateScrollBars();

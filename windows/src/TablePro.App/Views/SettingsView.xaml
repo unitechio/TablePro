@@ -163,6 +163,14 @@
                 <toolkit:SettingsCard.HeaderIcon><SymbolIcon Symbol="Font" /></toolkit:SettingsCard.HeaderIcon>
                 <ComboBox x:Name="FontFamilyBox" x:Uid="FontFamilyBox" AutomationProperties.AutomationId="FontFamilyBox" MinWidth="200" SelectionChanged="OnFontFamilyChanged" />
             </toolkit:SettingsCard>
+            <toolkit:SettingsCard x:Uid="FontWeightCard" x:Name="FontWeightCard">
+                <toolkit:SettingsCard.HeaderIcon><SymbolIcon Symbol="Font" /></toolkit:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="FontWeightBox" x:Uid="FontWeightBox" AutomationProperties.AutomationId="FontWeightBox" MinWidth="200" SelectionChanged="OnFontWeightChanged">
+                    <ComboBoxItem x:Uid="FontWeightLight" Tag="Light" />
+                    <ComboBoxItem x:Uid="FontWeightNormal" Tag="Normal" />
+                    <ComboBoxItem x:Uid="FontWeightMedium" Tag="Medium" />
+                </ComboBox>
+            </toolkit:SettingsCard>
             <toolkit:SettingsCard x:Uid="WordWrapCard" x:Name="WordWrapCard">
                 <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE751;" /></toolkit:SettingsCard.HeaderIcon>
                 <ToggleSwitch x:Name="WordWrapSwitch" x:Uid="WordWrapSwitch" AutomationProperties.AutomationId="WordWrapSwitch" Toggled="OnWordWrapToggled" />

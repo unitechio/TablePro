@@ -12,6 +12,14 @@ public enum AppTheme
     Dark,
 }
 
+// The editor text weight, as DirectWrite names them; Normal is the thin look DataGrip draws.
+public enum EditorFontWeight
+{
+    Light = 300,
+    Normal = 400,
+    Medium = 500,
+}
+
 // What Run All does after a statement fails (docs/decisions/0037-script-runs.md).
 public enum ScriptErrorPolicy
 {
@@ -88,6 +96,9 @@ public sealed record AppSettings
 
     // Null keeps the editor's own monospaced family.
     public string? EditorFontFamily { get; set; }
+
+    // The weight every editor run draws at, keywords included; they take color, not extra weight.
+    public EditorFontWeight EditorFontWeight { get; set; } = EditorFontWeight.Normal;
 
     public bool WordWrap { get; set; }
 
@@ -299,6 +310,7 @@ public sealed record AppSettings
         Theme = Enum.IsDefined(Theme) ? Theme : AppTheme.System,
         EditorFontSize = Math.Clamp(EditorFontSize, 8, 36),
         EditorFontFamily = string.IsNullOrWhiteSpace(EditorFontFamily) ? null : EditorFontFamily.Trim(),
+        EditorFontWeight = Enum.IsDefined(EditorFontWeight) ? EditorFontWeight : EditorFontWeight.Normal,
         EditorLightScheme = string.IsNullOrWhiteSpace(EditorLightScheme) ? null : EditorLightScheme.Trim(),
         EditorDarkScheme = string.IsNullOrWhiteSpace(EditorDarkScheme) ? null : EditorDarkScheme.Trim(),
         ShortcutPreset = string.IsNullOrWhiteSpace(ShortcutPreset) ? null : ShortcutPreset.Trim(),
