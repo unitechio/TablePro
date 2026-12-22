@@ -16,9 +16,10 @@ internal sealed class OpenConnection : IConnectionView<DatabaseSession>
     public OpenConnection(Workbench workbench, SessionConnection origin)
     {
         _workbench = workbench;
-        View = new WorkspaceView(workbench, this);
+        // The workspace reads the origin while it builds, so the life holding it exists first.
         _life = new ConnectionLife<DatabaseSession>(
-            origin, this, new CoreConnector(workbench.Core, View.CredentialPrompter), workbench.TeamRows);
+            origin, this, new CoreConnector(workbench.Core, new ViewPrompter(this)), workbench.TeamRows);
+        View = new WorkspaceView(workbench, this);
         _life.Cancelled += (_, _) => Cancelled?.Invoke(this, EventArgs.Empty);
         if (origin.TeamRow is not null)
         {
@@ -221,6 +222,13 @@ internal sealed class OpenConnection : IConnectionView<DatabaseSession>
 
     SessionConnection IConnectionView<DatabaseSession>.Snapshot(SessionConnection origin, bool withWork) =>
         View.Snapshot(origin, withWork);
+
+    // Prompts belong to the workspace, which is built after the connector that carries this.
+    private sealed class ViewPrompter(OpenConnection connection) : ICredentialPrompter
+    {
+        public Task<CredentialAnswer?> PromptAsync(CredentialPrompt prompt, CancellationToken cancellationToken) =>
+            connection.View.CredentialPrompter.PromptAsync(prompt, cancellationToken);
+    }
 
     private static Style Badge(string key) => (Style)Application.Current.Resources[key];
 
