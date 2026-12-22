@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -9,10 +10,25 @@ using TablePro.Interop;
 
 namespace TablePro.App.Views;
 
+// One Services row. Partial, so C#/WinRT builds the vector TreeView.ItemsSource takes;
+// TreeViewNode.Children has none, and binding it crashed the app as the panel rendered.
+public sealed partial class ServicesItem(FrameworkElement content, object? row = null)
+{
+    public FrameworkElement Content { get; } = content;
+
+    internal object? Row { get; } = row;
+
+    public ObservableCollection<ServicesItem> Children { get; } = [];
+
+    public bool StartsExpanded { get; set; }
+}
+
 // DataGrip's Services tool window under the explorer, over the state this workspace already holds:
 // the database, its engine group, the data source, the schemas it shows and the consoles open on it.
 public sealed partial class WorkspaceView
 {
+    public ObservableCollection<ServicesItem> ServicesItems { get; } = [];
+
     private bool _servicesVisible = true;
     private double _servicesHeight = 168;
     private string _servicesSignature = string.Empty;
@@ -99,34 +115,31 @@ public sealed partial class WorkspaceView
         }
 
         _servicesSignature = signature;
-        ServicesTree.RootNodes.Clear();
+        ServicesItems.Clear();
         if (_session is null)
         {
-            ServicesTree.RootNodes.Add(new TreeViewNode
+            ServicesItems.Add(new ServicesItem(
+                ServicesContent(Symbol.DisconnectDrive, _connection.Name, Strings.Get("StatusNotConnected")))
             {
-                Content = ServicesContent(Symbol.DisconnectDrive, _connection.Name, Strings.Get("StatusNotConnected")),
-                IsExpanded = true,
+                StartsExpanded = true,
             });
             return;
         }
 
-        var database = new TreeViewNode
+        var database = new ServicesItem(ServicesContent(
+            Symbol.Library,
+            CurrentDatabase ?? _connection.Name,
+            Strings.Format("ServicesDatabaseDetail", _shownSchemas.Count, _allSchemas.Count)))
         {
-            Content = ServicesContent(
-                Symbol.Library,
-                CurrentDatabase ?? _connection.Name,
-                Strings.Format("ServicesDatabaseDetail", _shownSchemas.Count, _allSchemas.Count)),
-            IsExpanded = true,
+            StartsExpanded = true,
         };
-        var group = new TreeViewNode
+        var group = new ServicesItem(ServicesContent(Symbol.Folder, _workbench.EngineName(_session.EngineId), null))
         {
-            Content = ServicesContent(Symbol.Folder, _workbench.EngineName(_session.EngineId), null),
-            IsExpanded = true,
+            StartsExpanded = true,
         };
-        var source = new TreeViewNode
+        var source = new ServicesItem(ServicesContent(Symbol.Contact, _connection.Title, _session.Database))
         {
-            Content = ServicesContent(Symbol.Contact, _connection.Title, _session.Database),
-            IsExpanded = true,
+            StartsExpanded = true,
         };
         foreach (var schema in _allSchemas)
         {
@@ -137,20 +150,18 @@ public sealed partial class WorkspaceView
         {
             var query = (QueryTabView)item.Content;
             var detail = WorkspaceNotices.Holds(query.Transaction) ? query.TxLabel : query.ShownDatabase;
-            source.Children.Add(new TreeViewNode
-            {
-                Content = ServicesContent(
-                    Symbol.Document, query.Title, detail, new ServicesTreeRow("console", null, item)),
-            });
+            var row = new ServicesTreeRow("console", null, item);
+            source.Children.Add(new ServicesItem(
+                ServicesContent(Symbol.Document, query.Title, detail, row), row));
         }
 
         group.Children.Add(source);
         database.Children.Add(group);
-        ServicesTree.RootNodes.Add(database);
+        ServicesItems.Add(database);
     }
 
     // A schema row with DataGrip's tick: ticked schemas are the ones the explorer shows.
-    private TreeViewNode SchemaNode(string schema)
+    private ServicesItem SchemaNode(string schema)
     {
         var shown = _shownSchemas.Contains(schema, StringComparer.OrdinalIgnoreCase);
         var box = new CheckBox
@@ -172,8 +183,9 @@ public sealed partial class WorkspaceView
             VerticalAlignment = VerticalAlignment.Center,
         });
         panel.Children.Add(box);
-        panel.Tag = new ServicesTreeRow("schema", schema, null);
-        return new TreeViewNode { Content = panel };
+        var row = new ServicesTreeRow("schema", schema, null);
+        panel.Tag = row;
+        return new ServicesItem(panel, row);
     }
 
     private static StackPanel ServicesContent(Symbol icon, string title, string? detail, object? tag = null)
@@ -203,9 +215,19 @@ public sealed partial class WorkspaceView
         return panel;
     }
 
+    // A bound TreeViewItem.IsExpanded is overwritten when the row joins the tree, so a row opens once it has loaded.
+    private void OnServicesRowLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is TreeViewItem row && ServicesTree.ItemFromContainer(row) is ServicesItem { StartsExpanded: true } item)
+        {
+            item.StartsExpanded = false;
+            row.IsExpanded = true;
+        }
+    }
+
     private void OnServicesItemInvoked(TreeView sender, TreeViewItemInvokedEventArgs args)
     {
-        if (args.InvokedItem is TreeViewNode { Content: FrameworkElement { Tag: ServicesTreeRow row } })
+        if (args.InvokedItem is ServicesItem { Row: ServicesTreeRow row })
         {
             if (row.Tab is { } tab)
             {

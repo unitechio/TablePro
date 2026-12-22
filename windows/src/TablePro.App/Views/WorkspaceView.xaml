@@ -3,7 +3,6 @@
     x:Class="TablePro.App.Views.WorkspaceView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:Microsoft.UI.Xaml.Controls"
     xmlns:local="using:TablePro.App.Views"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
 
@@ -369,12 +368,13 @@
                         CanDragItems="False"
                         CanReorderItems="False"
                         ItemInvoked="OnServicesItemInvoked"
+                        ItemsSource="{x:Bind ServicesItems}"
                         SelectionMode="Single">
-                        <!-- RootNodes mode: without a template the tree prints the node's type name
-                             instead of the row content the code builds for it. -->
+                        <!-- Data-bound like the object tree: TreeViewNode.Children is not a vector
+                             ItemsSource accepts, and binding it crashed the app on render. -->
                         <TreeView.ItemTemplate>
-                            <DataTemplate x:DataType="controls:TreeViewNode">
-                                <TreeViewItem ItemsSource="{x:Bind Children}">
+                            <DataTemplate x:DataType="local:ServicesItem">
+                                <TreeViewItem ItemsSource="{x:Bind Children}" Loaded="OnServicesRowLoaded">
                                     <ContentPresenter Content="{x:Bind Content}" />
                                 </TreeViewItem>
                             </DataTemplate>
