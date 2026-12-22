@@ -91,6 +91,38 @@ public sealed class LibraryTreeTests
     }
 
     [Fact]
+    public void EverySectionAndGroupStartsFoldedUntilTheUserOpensOne()
+    {
+        var (snapshot, _, _, _) = Library();
+        var roots = LibraryTree.Build(snapshot, null, EngineName);
+
+        var folded = LibraryTree.CollapsedByDefault(roots, null);
+
+        Assert.Equal(5, folded.Count);
+        foreach (var root in roots)
+        {
+            Assert.Contains(root.Key, folded);
+        }
+
+        Assert.Contains(roots[2].Children[0].Key, folded);
+        Assert.Contains(roots[2].Children[0].Children[0].Key, folded);
+    }
+
+    [Fact]
+    public void AnOpenedSectionStaysOpenAndTheRestStayFolded()
+    {
+        var (snapshot, _, _, _) = Library();
+        var roots = LibraryTree.Build(snapshot, null, EngineName);
+        var recent = roots[1].Key;
+
+        var folded = LibraryTree.CollapsedByDefault(roots, [recent]);
+
+        Assert.DoesNotContain(recent, folded);
+        Assert.Contains(roots[0].Key, folded);
+        Assert.Contains(roots[2].Key, folded);
+    }
+
+    [Fact]
     public void AGroupPathNamesEveryParent()
     {
         var (snapshot, _, _, _) = Library();

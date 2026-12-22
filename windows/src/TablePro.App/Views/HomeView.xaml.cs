@@ -27,6 +27,7 @@ public sealed partial class HomeView : UserControl
     private readonly Workbench _workbench;
     private readonly IShell _shell;
     private readonly HashSet<string> _collapsed = [];
+    private bool _foldsRead;
     private readonly LibrarySelection _selection = new();
     private LibrarySnapshot _snapshot = new([], [], [], []);
     private readonly LibraryReads _reads = new();
@@ -288,6 +289,17 @@ public sealed partial class HomeView : UserControl
         _renaming = null;
         Items.Clear();
         var roots = LibraryTree.Build(_snapshot, query, _workbench.EngineName, TeamConnectionRows());
+        if (!_foldsRead && !searching)
+        {
+            // First sight of the library: sections and groups start folded unless the user
+            // opened some before, which the settings remember.
+            _foldsRead = true;
+            foreach (var key in LibraryTree.CollapsedByDefault(roots, _workbench.Settings.LibraryExpanded))
+            {
+                _collapsed.Add(key);
+            }
+        }
+
         foreach (var node in roots)
         {
             Items.Add(ToItem(node, searching));
@@ -442,18 +454,35 @@ public sealed partial class HomeView : UserControl
 
     private void OnLibraryExpanding(TreeView sender, TreeViewExpandingEventArgs args)
     {
-        if (!_rebuilding && args.Item is LibraryItem item)
+        if (!_rebuilding && args.Item is LibraryItem item && _collapsed.Remove(item.Node.Key))
         {
-            _collapsed.Remove(item.Node.Key);
+            SaveFolds();
         }
     }
 
     private void OnLibraryCollapsed(TreeView sender, TreeViewCollapsedEventArgs args)
     {
-        if (!_rebuilding && args.Item is LibraryItem item)
+        if (!_rebuilding && args.Item is LibraryItem item && _collapsed.Add(item.Node.Key))
         {
-            _collapsed.Add(item.Node.Key);
+            SaveFolds();
         }
+    }
+
+    // The opened sections and groups, remembered for the next launch. A search forcing its
+    // matches open runs under the rebuild guard, so only a hand toggle reaches here.
+    private void SaveFolds()
+    {
+        if (!_foldsRead)
+        {
+            return;
+        }
+
+        var roots = LibraryTree.Build(_snapshot, null, _workbench.EngineName, TeamConnectionRows());
+        var expanded = LibraryTree.CollapsedByDefault(roots, [])
+            .Where(key => !_collapsed.Contains(key))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        _workbench.UpdateSettings(settings => settings with { LibraryExpanded = expanded });
     }
 
     // A bound IsExpanded is overwritten as the row joins the tree, and a row's children get containers only once open.

@@ -116,6 +116,10 @@ public sealed record AppSettings
     // as DataGrip hides the rest of a large database until they are ticked.
     public ShownSchemaMap ShownSchemas { get; set; } = [];
 
+    // The Connections sections and groups the user has opened; null until they first open one,
+    // so a fresh library starts with every section and group folded, as DataGrip's does.
+    public List<string>? LibraryExpanded { get; set; }
+
     // Vim's modes and keys in the SQL editor, off as on macOS.
     public bool VimMode { get; set; }
 
@@ -357,6 +361,9 @@ public sealed record AppSettings
         UsageDaysAtLastAsk = Math.Max(0, UsageDaysAtLastAsk),
         CompletedQueries = Math.Max(0, CompletedQueries),
         ShownSchemas = SchemaVisibility.Normalize(ShownSchemas),
+        LibraryExpanded = LibraryExpanded is null
+            ? null
+            : [.. LibraryExpanded.Where(key => !string.IsNullOrWhiteSpace(key)).Distinct(StringComparer.Ordinal).Take(1_000)],
         Sync = (Sync ?? new SyncSettings()).Normalized(),
     };
 }

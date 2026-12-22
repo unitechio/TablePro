@@ -201,6 +201,21 @@ public static class LibraryTree
             first);
     }
 
+    // What starts folded: every section and group, until the user opens one and the choice is
+    // saved; after that, everything they have not opened. A search opens its matches regardless,
+    // which the page layers over this.
+    public static IReadOnlySet<string> CollapsedByDefault(
+        IReadOnlyList<LibraryNode> roots, IReadOnlyCollection<string>? expanded)
+    {
+        ArgumentNullException.ThrowIfNull(roots);
+        var containers = Flatten(roots)
+            .Where(node => node.Kind is not (LibraryNodeKind.Connection or LibraryNodeKind.TeamConnection))
+            .Select(node => node.Key);
+        return expanded is null
+            ? containers.ToHashSet(StringComparer.Ordinal)
+            : containers.Where(key => !expanded.Contains(key)).ToHashSet(StringComparer.Ordinal);
+    }
+
     public static string? GroupPath(Guid? groupId, IReadOnlyDictionary<Guid, ConnectionGroup> groups)
     {
         ArgumentNullException.ThrowIfNull(groups);
