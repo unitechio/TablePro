@@ -126,8 +126,10 @@
                 <Setter Property="Width" Value="16" />
                 <Setter Property="Height" Value="16" />
             </Style>
-            <!-- Object trees sit at DataGrip's density: more rows on screen, still a full click target. -->
-            <Style TargetType="TreeViewItem" BasedOn="{StaticResource DefaultTreeViewItemStyle}">
+            <!-- Object trees sit at DataGrip's density: more rows on screen, still a full click target.
+                 No BasedOn here or on MenuFlyoutSeparator below: generic.xaml keys neither default
+                 style, so naming one throws when the first row or menu is realized. -->
+            <Style TargetType="TreeViewItem">
                 <Setter Property="MinHeight" Value="22" />
                 <Setter Property="Padding" Value="4,0" />
                 <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
@@ -186,7 +188,7 @@
                 <Setter Property="Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
                 <Setter Property="Padding" Value="8,2" />
             </Style>
-            <Style TargetType="MenuFlyoutSeparator" BasedOn="{StaticResource DefaultMenuFlyoutSeparatorStyle}">
+            <Style TargetType="MenuFlyoutSeparator">
                 <Setter Property="Margin" Value="4,2" />
             </Style>
             <!-- Flyouts and dropdowns share the menu's panel, border and radius tokens. -->
