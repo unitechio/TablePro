@@ -118,13 +118,12 @@
             <x:Double x:Key="DesignGridHeaderHeight">28</x:Double>
             <x:Double x:Key="DesignGridGutterWidth">40</x:Double>
             <!-- One icon size everywhere: the platform default is 20, which read as a mix beside the
-                 16 px toolbar glyphs. A view that needs another size says so on the element. -->
+                 16 px toolbar glyphs. A view that needs another size says so on the element.
+                 SymbolIcon has no size of its own: it always draws its glyph at 20 px, so a
+                 Width or Height below that clips the glyph instead of scaling it. The tool
+                 button templates below scale it through a Viewbox; elsewhere it stands at 20. -->
             <Style TargetType="FontIcon">
                 <Setter Property="FontSize" Value="16" />
-            </Style>
-            <Style TargetType="SymbolIcon">
-                <Setter Property="Width" Value="16" />
-                <Setter Property="Height" Value="16" />
             </Style>
             <!-- Object trees sit at DataGrip's density: more rows on screen, still a full click target.
                  No BasedOn here or on MenuFlyoutSeparator below: generic.xaml keys neither default
@@ -399,7 +398,9 @@
                 <Setter Property="MinWidth" Value="400" />
                 <Setter Property="PrimaryButtonStyle" Value="{StaticResource AccentButtonStyle}" />
             </Style>
-            <!-- A plain icon button on the same 28 px line, for headers and pane bars. -->
+            <!-- A plain icon button on the same 28 px line, for headers and pane bars. Its
+                 template scales the icon through a Viewbox, as the tool buttons do, because a
+                 SymbolIcon glyph is drawn at 20 px whatever box it is given. -->
             <Style x:Key="DesignIconButtonStyle" TargetType="Button">
                 <Setter Property="Width" Value="28" />
                 <Setter Property="Height" Value="28" />
@@ -410,6 +411,49 @@
                 <Setter Property="Foreground" Value="{ThemeResource DesignTextSecondaryBrush}" />
                 <Setter Property="CornerRadius" Value="{StaticResource DesignControlCornerRadius}" />
                 <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignHoverBrush}" />
+                                                <Setter Target="IconPresenter.Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignPressedBrush}" />
+                                                <Setter Target="IconPresenter.Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Opacity" Value="0.4" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="FocusStates">
+                                        <VisualState x:Name="Focused">
+                                            <VisualState.Setters>
+                                                <Setter Target="FocusBorder.Visibility" Value="Visible" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Unfocused" />
+                                        <VisualState x:Name="PointerFocused" />
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Viewbox Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <ContentPresenter x:Name="IconPresenter" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                                </Viewbox>
+                                <Border x:Name="FocusBorder" BorderBrush="{ThemeResource DesignFocusBrush}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}" Visibility="Collapsed" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
             <!-- The spacing the Windows settings guidance gives between setting cards. -->
             <x:Double x:Key="SettingsCardSpacing">4</x:Double>
