@@ -220,7 +220,7 @@ internal static class SaveQueryDialog
         Func<string, Task<KeywordCheck>> checkKeyword,
         Func<Task<bool>> commit)
     {
-        var content = new StackPanel { Spacing = 12, MinWidth = 360 };
+        var content = new StackPanel { Spacing = 8 };
         var error = new InfoBar
         {
             Severity = InfoBarSeverity.Error,

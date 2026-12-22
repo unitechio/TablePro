@@ -64,9 +64,9 @@
                         TextTrimming="CharacterEllipsis" />
                 </StackPanel>
             </CommandBar.Content>
-            <AppBarToggleButton x:Uid="AssistantAgentToggle" x:Name="AgentToggle" AutomationProperties.AutomationId="AssistantAgentToggle" Icon="Repair" Click="OnAgentToggled" />
-            <AppBarButton x:Uid="AssistantNewButton" x:Name="NewButton" AutomationProperties.AutomationId="AssistantNewButton" Icon="Add" Click="OnNewConversation" IsEnabled="False" />
-            <AppBarButton x:Uid="AssistantCloseButton" AutomationProperties.AutomationId="AssistantCloseButton" Icon="Cancel" Click="OnClose" />
+            <AppBarToggleButton x:Uid="AssistantAgentToggle" x:Name="AgentToggle" AutomationProperties.AutomationId="AssistantAgentToggle" Icon="Repair" Click="OnAgentToggled" Style="{StaticResource DesignToolToggleButtonStyle}" />
+            <AppBarButton x:Uid="AssistantNewButton" x:Name="NewButton" AutomationProperties.AutomationId="AssistantNewButton" Icon="Add" Click="OnNewConversation" IsEnabled="False" Style="{StaticResource DesignToolButtonStyle}" />
+            <AppBarButton x:Uid="AssistantCloseButton" AutomationProperties.AutomationId="AssistantCloseButton" Icon="Cancel" Click="OnClose" Style="{StaticResource DesignToolButtonStyle}" />
         </CommandBar>
 
         <StackPanel x:Name="OffPanel" Grid.Row="1" Margin="16" Spacing="12" Visibility="Collapsed">

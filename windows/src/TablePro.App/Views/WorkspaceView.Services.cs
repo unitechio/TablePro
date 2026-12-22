@@ -158,6 +158,7 @@ public sealed partial class WorkspaceView
             Content = schema,
             IsChecked = shown,
             MinWidth = 0,
+            MinHeight = 22,
             Padding = new Thickness(4, 0, 0, 0),
         };
         AutomationProperties.SetName(box, Strings.Format("ServicesSchemaName", schema));
@@ -167,7 +168,7 @@ public sealed partial class WorkspaceView
         panel.Children.Add(new FontIcon
         {
             Glyph = "\uE1D3",
-            FontSize = 14,
+            FontSize = 16,
             VerticalAlignment = VerticalAlignment.Center,
         });
         panel.Children.Add(box);
@@ -177,7 +178,7 @@ public sealed partial class WorkspaceView
 
     private static StackPanel ServicesContent(Symbol icon, string title, string? detail, object? tag = null)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Tag = tag };
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Tag = tag };
         panel.Children.Add(new Viewbox
         {
             Width = 16,

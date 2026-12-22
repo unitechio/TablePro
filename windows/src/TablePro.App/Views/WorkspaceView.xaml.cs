@@ -675,7 +675,9 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         _listingDatabases?.Cancel();
         _listingDatabases = null;
         HealthBar.IsOpen = false;
+        HealthBar.Visibility = Visibility.Collapsed;
         ElsewhereBar.IsOpen = false;
+        ElsewhereBar.Visibility = Visibility.Collapsed;
         HideChangesOnConnect();
         await _tabs.CloseAllAsync(keepClosed).ConfigureAwait(true);
         Tabs.TabItems.Clear();
@@ -2386,6 +2388,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         if (WorkspaceNotices.Elsewhere(tabs) is not { } elsewhere)
         {
             ElsewhereBar.IsOpen = false;
+            ElsewhereBar.Visibility = Visibility.Collapsed;
             return;
         }
 
@@ -2398,6 +2401,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         if (!ElsewhereBar.IsOpen || ElsewhereBar.Message != message)
         {
             ElsewhereBar.Message = message;
+            ElsewhereBar.Visibility = Visibility.Visible;
             // Narrator reads an InfoBar when it opens, not when its text changes.
             ElsewhereBar.IsOpen = false;
             ElsewhereBar.IsOpen = true;
@@ -2458,6 +2462,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         if (WorkspaceNotices.For(health) is not { } notice)
         {
             HealthBar.IsOpen = false;
+            HealthBar.Visibility = Visibility.Collapsed;
             return;
         }
 
@@ -2470,6 +2475,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         };
         HealthBar.Message = notice.Reason is { } reason ? Strings.Error(reason) : string.Empty;
         ReconnectButton.Visibility = notice.OffersReconnect ? Visibility.Visible : Visibility.Collapsed;
+        HealthBar.Visibility = Visibility.Visible;
         // Narrator reads an InfoBar when it opens, not when its text changes.
         HealthBar.IsOpen = false;
         HealthBar.IsOpen = true;
@@ -3457,7 +3463,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
         var defaultSchema = _allSchemas.FirstOrDefault(schema => schema.IsDefault)?.Name;
         var ticked = new HashSet<string>(_shownSchemas, StringComparer.OrdinalIgnoreCase);
         var boxes = new Dictionary<string, CheckBox>(StringComparer.OrdinalIgnoreCase);
-        var list = new StackPanel { Spacing = 2 };
+        var list = new StackPanel { Spacing = 0 };
         var allBox = new CheckBox { Content = Strings.Get("SchemaPickerAll") };
         list.Children.Add(allBox);
         if (defaultSchema is not null)
@@ -3471,7 +3477,12 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             list.Children.Add(defaultBox);
         }
 
-        var pattern = new TextBox { PlaceholderText = Strings.Get("SchemaPickerPattern") };
+        var pattern = new TextBox
+        {
+            PlaceholderText = Strings.Get("SchemaPickerPattern"),
+            MinHeight = 28,
+            FontSize = 13,
+        };
         list.Children.Add(pattern);
         foreach (var schema in _allSchemas)
         {
@@ -3513,7 +3524,7 @@ public sealed partial class WorkspaceView : UserControl, IWorkspaceTabsView<TabV
             }
         };
 
-        var panel = new StackPanel { Spacing = 8, Width = 320 };
+        var panel = new StackPanel { Spacing = 8, Width = 280 };
         panel.Children.Add(new ScrollViewer
         {
             MaxHeight = 420,

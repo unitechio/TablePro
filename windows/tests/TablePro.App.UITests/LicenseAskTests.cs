@@ -84,10 +84,11 @@ public sealed partial class ShellTests
             throwOnTimeout: false).Success);
     }
 
-    // Signed out, the restored account has not paid, so the Connections page and the workspace's title bar each show it.
+    // Signed out, the restored account has not paid, so the Connections page shows it; the
+    // workspace title bar carries no ornament, and the Help menu keeps the way in.
     [Theory]
     [MemberData(nameof(Themes))]
-    public void SomeoneWhoHasNotPaidSeesSupportTableProOnTheConnectionsPageAndInTheTitleBar(string theme)
+    public void SomeoneWhoHasNotPaidSeesSupportTableProOnTheConnectionsPage(string theme)
     {
         using var app = AppSession.Launch(theme);
 
@@ -99,11 +100,9 @@ public sealed partial class ShellTests
 
         app.OpenSampleFromHelp();
         app.FindByName("Track", app.Find("ObjectTree"));
-        var heart = app.Find("WorkspaceSupportButton");
-        Assert.Equal("Support TablePro", heart.Name);
-        app.Screenshot("67-support-heart-title-bar");
-        // A real click, since the title bar keeps a click for itself outside the areas it lets through.
-        OpenAndCloseSupport(app, heart);
+        Assert.Null(app.TryFind("WorkspaceSupportButton"));
+        app.Click(app.Find("HelpMenu"), () => app.TryFind("MenuSupportTablePro") is { IsEnabled: true });
+        OpenAndCloseSupport(app, app.Find("MenuSupportTablePro"));
     }
 
     private static void OpenAndCloseSupport(AppSession app, AutomationElement opener)

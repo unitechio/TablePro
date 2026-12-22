@@ -83,8 +83,7 @@ internal sealed class ManageProjectsDialog
             DefaultButton = ContentDialogButton.Close,
             Content = new StackPanel
             {
-                Width = 420,
-                Spacing = 12,
+                Spacing = 8,
                 Children =
                 {
                     _empty,

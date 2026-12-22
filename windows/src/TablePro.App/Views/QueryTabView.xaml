@@ -8,20 +8,8 @@
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
 
     <UserControl.Resources>
-        <Style x:Key="EditorToolButton" TargetType="AppBarButton">
-            <Setter Property="Width" Value="28" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="MinWidth" Value="28" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="LabelPosition" Value="Collapsed" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style x:Key="EditorTextToolButton" TargetType="AppBarButton">
-            <Setter Property="Height" Value="28" />
-            <Setter Property="MinWidth" Value="0" />
-            <Setter Property="Padding" Value="4,0" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
+        <Style x:Key="EditorToolButton" TargetType="AppBarButton" BasedOn="{StaticResource DesignToolButtonStyle}" />
+        <Style x:Key="EditorTextToolButton" TargetType="AppBarButton" BasedOn="{StaticResource DesignTextToolButtonStyle}" />
         <Style x:Key="EditorToolSeparator" TargetType="Border">
             <Setter Property="Width" Value="1" />
             <Setter Property="Height" Value="16" />
@@ -79,7 +67,7 @@
             Background="{ThemeResource ToolbarBackgroundBrush}"
             BorderBrush="{ThemeResource ToolbarBorderBrush}"
             BorderThickness="0,0,0,1">
-            <Grid x:Name="CommandsGrid" Height="36" Padding="4,0" SizeChanged="OnCommandsSizeChanged">
+            <Grid x:Name="CommandsGrid" Height="32" Padding="4,0" SizeChanged="OnCommandsSizeChanged">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -104,13 +92,9 @@
                     <AppBarButton x:Uid="ConsoleSettingsButton" x:Name="ConsoleSettingsButton" AutomationProperties.AutomationId="ConsoleSettingsButton" Icon="Setting" Click="OnConsoleSettings" Style="{StaticResource EditorToolButton}" />
                     <Border x:Name="ToolSeparator2" Style="{StaticResource EditorToolSeparator}" />
                     <!-- The transaction this console holds, as DataGrip's Tx indicator; its label and menu are set in code. -->
-                    <CommandBar Background="Transparent" DefaultLabelPosition="Right" IsDynamicOverflowEnabled="False" OverflowButtonVisibility="Collapsed" Padding="0">
-                        <CommandBar.PrimaryCommands>
-                            <AppBarButton x:Uid="TxButton" x:Name="TxButton" AutomationProperties.AutomationId="TxButton" Click="OnTx" Style="{StaticResource EditorTextToolButton}">
-                                <AppBarButton.Icon><FontIcon Glyph="&#xE8AB;" /></AppBarButton.Icon>
-                            </AppBarButton>
-                        </CommandBar.PrimaryCommands>
-                    </CommandBar>
+                    <AppBarButton x:Uid="TxButton" x:Name="TxButton" AutomationProperties.AutomationId="TxButton" Click="OnTx" Style="{StaticResource EditorTextToolButton}">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE8AB;" /></AppBarButton.Icon>
+                    </AppBarButton>
                     <!-- Always shown, enabled only while this console holds a transaction it may end. -->
                     <AppBarButton x:Uid="CommitToolbarButton" x:Name="CommitToolbarButton" AutomationProperties.AutomationId="CommitToolbarButton" Icon="Accept" IsEnabled="False" Opacity="0.45" Click="OnCommit" Style="{StaticResource EditorToolButton}" />
                     <AppBarButton x:Uid="RollbackToolbarButton" x:Name="RollbackToolbarButton" AutomationProperties.AutomationId="RollbackToolbarButton" Icon="Undo" IsEnabled="False" Opacity="0.45" Click="OnRollBack" Style="{StaticResource EditorToolButton}" />
@@ -174,18 +158,12 @@
                         TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel x:Name="EditorToolsRight" Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                    <CommandBar Background="Transparent" DefaultLabelPosition="Right" IsDynamicOverflowEnabled="False" OverflowButtonVisibility="Collapsed" Padding="0">
-                        <CommandBar.PrimaryCommands>
-                            <AppBarButton x:Uid="PlaygroundButton" x:Name="PlaygroundButton" AutomationProperties.AutomationId="PlaygroundButton" Click="OnPlayground" Style="{StaticResource EditorTextToolButton}">
-                                <AppBarButton.Icon><FontIcon Glyph="&#xE756;" /></AppBarButton.Icon>
-                            </AppBarButton>
-                        </CommandBar.PrimaryCommands>
-                    </CommandBar>
+                    <AppBarButton x:Uid="PlaygroundButton" x:Name="PlaygroundButton" AutomationProperties.AutomationId="PlaygroundButton" Click="OnPlayground" Style="{StaticResource EditorTextToolButton}">
+                        <AppBarButton.Icon><FontIcon Glyph="&#xE756;" /></AppBarButton.Icon>
+                    </AppBarButton>
                     <!-- Shown where the server has more than one database or schema; its label and its menu are set in code. -->
-                    <CommandBar Background="Transparent" DefaultLabelPosition="Right" IsDynamicOverflowEnabled="False" OverflowButtonVisibility="Collapsed" Padding="0">
-                        <CommandBar.PrimaryCommands>
                             <AppBarButton
-                                x:Uid="QueryDatabaseButton"
+                        x:Uid="QueryDatabaseButton"
                                 x:Name="DatabaseButton"
                                 AutomationProperties.AutomationId="QueryDatabaseButton"
                                 Click="OnDatabase"
@@ -193,8 +171,6 @@
                                 Style="{StaticResource EditorTextToolButton}">
                                 <AppBarButton.Icon><FontIcon Glyph="&#xE1D3;" /></AppBarButton.Icon>
                             </AppBarButton>
-                        </CommandBar.PrimaryCommands>
-                    </CommandBar>
                 </StackPanel>
                 <!-- What a narrow bar cannot fit waits here, in toolbar order, as DataGrip's overflow does. -->
                 <AppBarButton

@@ -117,53 +117,297 @@
             <x:Double x:Key="DesignGridRowHeight">24</x:Double>
             <x:Double x:Key="DesignGridHeaderHeight">28</x:Double>
             <x:Double x:Key="DesignGridGutterWidth">40</x:Double>
+            <!-- One icon size everywhere: the platform default is 20, which read as a mix beside the
+                 16 px toolbar glyphs. A view that needs another size says so on the element. -->
+            <Style TargetType="FontIcon">
+                <Setter Property="FontSize" Value="16" />
+            </Style>
+            <Style TargetType="SymbolIcon">
+                <Setter Property="Width" Value="16" />
+                <Setter Property="Height" Value="16" />
+            </Style>
             <!-- Object trees sit at DataGrip's density: more rows on screen, still a full click target. -->
-            <Style TargetType="TreeViewItem">
+            <Style TargetType="TreeViewItem" BasedOn="{StaticResource DefaultTreeViewItemStyle}">
                 <Setter Property="MinHeight" Value="22" />
+                <Setter Property="Padding" Value="4,0" />
+                <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
+            </Style>
+            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                <Setter Property="MinHeight" Value="24" />
+                <Setter Property="Padding" Value="8,0" />
+                <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
+            </Style>
+            <!-- Tick rows in pickers and forms sit on the same 24 px line as menu rows. -->
+            <Style TargetType="CheckBox" BasedOn="{StaticResource DefaultCheckBoxStyle}">
+                <Setter Property="MinHeight" Value="24" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
+            </Style>
+            <Style TargetType="RadioButton" BasedOn="{StaticResource DefaultRadioButtonStyle}">
+                <Setter Property="MinHeight" Value="24" />
+                <Setter Property="MinWidth" Value="0" />
                 <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
             </Style>
             <!-- Menus and dropdowns sit on the panel token with the border token, at body size. -->
-            <Style TargetType="MenuFlyoutPresenter">
+            <Style TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">
                 <Setter Property="Background" Value="{ThemeResource DesignPanelBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource DesignBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="{StaticResource DesignControlCornerRadius}" />
                 <Setter Property="Padding" Value="4" />
             </Style>
-            <Style TargetType="MenuFlyoutItem">
-                <Setter Property="MinHeight" Value="28" />
+            <Style TargetType="MenuFlyoutItem" BasedOn="{StaticResource DefaultMenuFlyoutItemStyle}">
+                <Setter Property="MinHeight" Value="24" />
                 <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
-                <Setter Property="Padding" Value="12,4,12,4" />
+                <Setter Property="Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                <Setter Property="Padding" Value="8,2" />
             </Style>
-            <Style TargetType="ComboBoxItem">
-                <Setter Property="MinHeight" Value="28" />
+            <Style TargetType="ComboBoxItem" BasedOn="{StaticResource DefaultComboBoxItemStyle}">
+                <Setter Property="MinHeight" Value="24" />
                 <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
-                <Setter Property="Padding" Value="12,4,12,4" />
+                <Setter Property="Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                <Setter Property="Padding" Value="8,2" />
             </Style>
-            <Style TargetType="ToggleMenuFlyoutItem">
-                <Setter Property="MinHeight" Value="28" />
+            <Style TargetType="ToggleMenuFlyoutItem" BasedOn="{StaticResource DefaultToggleMenuFlyoutItemStyle}">
+                <Setter Property="MinHeight" Value="24" />
                 <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
-                <Setter Property="Padding" Value="12,4,12,4" />
+                <Setter Property="Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                <Setter Property="Padding" Value="8,2" />
             </Style>
-            <Style TargetType="RadioMenuFlyoutItem">
-                <Setter Property="MinHeight" Value="28" />
+            <Style TargetType="RadioMenuFlyoutItem" BasedOn="{StaticResource DefaultRadioMenuFlyoutItemStyle}">
+                <Setter Property="MinHeight" Value="24" />
                 <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
-                <Setter Property="Padding" Value="12,4,12,4" />
+                <Setter Property="Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                <Setter Property="Padding" Value="8,2" />
             </Style>
-            <Style TargetType="MenuFlyoutSeparator">
+            <Style TargetType="MenuFlyoutSubItem" BasedOn="{StaticResource DefaultMenuFlyoutSubItemStyle}">
+                <Setter Property="MinHeight" Value="24" />
+                <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
+                <Setter Property="Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                <Setter Property="Padding" Value="8,2" />
+            </Style>
+            <Style TargetType="MenuFlyoutSeparator" BasedOn="{StaticResource DefaultMenuFlyoutSeparatorStyle}">
                 <Setter Property="Margin" Value="4,2" />
             </Style>
             <!-- Flyouts and dropdowns share the menu's panel, border and radius tokens. -->
-            <Style TargetType="FlyoutPresenter">
+            <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
                 <Setter Property="Background" Value="{ThemeResource DesignPanelBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource DesignBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="{StaticResource DesignControlCornerRadius}" />
             </Style>
-            <Style TargetType="ComboBox">
+            <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
                 <Setter Property="MinHeight" Value="28" />
                 <Setter Property="FontSize" Value="{StaticResource DesignFontSizeBody}" />
                 <Setter Property="CornerRadius" Value="{StaticResource DesignControlCornerRadius}" />
+            </Style>
+
+            <!-- DataGrip's toolbar button: a 28 px hit area around a 16 px icon. The platform
+                 AppBarButton template is 48 px tall with the label under the icon, so forcing
+                 Height="28" on it clipped both; these templates lay the row out at 28 instead. -->
+            <Style x:Key="DesignToolButtonStyle" TargetType="AppBarButton">
+                <Setter Property="Width" Value="28" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="MinWidth" Value="28" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{ThemeResource DesignTextSecondaryBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="AppBarButton">
+                            <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="4">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignHoverBrush}" />
+                                                <Setter Target="IconPresenter.Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignPressedBrush}" />
+                                                <Setter Target="IconPresenter.Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Opacity" Value="0.4" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="FocusStates">
+                                        <VisualState x:Name="Focused">
+                                            <VisualState.Setters>
+                                                <Setter Target="FocusBorder.Visibility" Value="Visible" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Unfocused" />
+                                        <VisualState x:Name="PointerFocused" />
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Viewbox Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <ContentPresenter x:Name="IconPresenter" Content="{TemplateBinding Icon}" Foreground="{TemplateBinding Foreground}" />
+                                </Viewbox>
+                                <Border x:Name="FocusBorder" BorderBrush="{ThemeResource DesignFocusBrush}" BorderThickness="1" CornerRadius="4" Visibility="Collapsed" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- The toggle twin of the tool button, for a pane's on/off tool. -->
+            <Style x:Key="DesignToolToggleButtonStyle" TargetType="AppBarToggleButton">
+                <Setter Property="Width" Value="28" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="MinWidth" Value="28" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{ThemeResource DesignTextSecondaryBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="AppBarToggleButton">
+                            <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="4">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignHoverBrush}" />
+                                                <Setter Target="IconPresenter.Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignPressedBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Opacity" Value="0.4" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Checked">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignSelectionBrush}" />
+                                                <Setter Target="IconPresenter.Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="CheckedPointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignSelectionBrush}" />
+                                                <Setter Target="IconPresenter.Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="CheckedPressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignPressedBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="CheckedDisabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignSelectionBrush}" />
+                                                <Setter Target="Root.Opacity" Value="0.4" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="FocusStates">
+                                        <VisualState x:Name="Focused">
+                                            <VisualState.Setters>
+                                                <Setter Target="FocusBorder.Visibility" Value="Visible" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Unfocused" />
+                                        <VisualState x:Name="PointerFocused" />
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Viewbox Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <ContentPresenter x:Name="IconPresenter" Content="{TemplateBinding Icon}" Foreground="{TemplateBinding Foreground}" />
+                                </Viewbox>
+                                <Border x:Name="FocusBorder" BorderBrush="{ThemeResource DesignFocusBrush}" BorderThickness="1" CornerRadius="4" Visibility="Collapsed" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- The same button with its label beside the icon, for Tx, Playground and the schema. -->
+            <Style x:Key="DesignTextToolButtonStyle" TargetType="AppBarButton">
+                <Setter Property="Height" Value="28" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{ThemeResource DesignTextSecondaryBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="AppBarButton">
+                            <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="4">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignHoverBrush}" />
+                                                <Setter Target="IconPresenter.Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                                                <Setter Target="LabelText.Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource DesignPressedBrush}" />
+                                                <Setter Target="IconPresenter.Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                                                <Setter Target="LabelText.Foreground" Value="{ThemeResource DesignTextPrimaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Opacity" Value="0.4" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="FocusStates">
+                                        <VisualState x:Name="Focused">
+                                            <VisualState.Setters>
+                                                <Setter Target="FocusBorder.Visibility" Value="Visible" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Unfocused" />
+                                        <VisualState x:Name="PointerFocused" />
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <StackPanel Margin="6,0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                                        <ContentPresenter x:Name="IconPresenter" Content="{TemplateBinding Icon}" Foreground="{TemplateBinding Foreground}" />
+                                    </Viewbox>
+                                    <TextBlock x:Name="LabelText" Text="{TemplateBinding Label}" FontSize="13" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <Border x:Name="FocusBorder" BorderBrush="{ThemeResource DesignFocusBrush}" BorderThickness="1" CornerRadius="4" Visibility="Collapsed" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- Every form dialog opens at one width, as DataGrip's do; a dialog whose content
+                 needs more (a table, a grid of fields) still grows past it. The primary action
+                 carries the accent, not Cancel. -->
+            <Style TargetType="ContentDialog" BasedOn="{StaticResource DefaultContentDialogStyle}">
+                <Setter Property="MinWidth" Value="400" />
+                <Setter Property="PrimaryButtonStyle" Value="{StaticResource AccentButtonStyle}" />
+            </Style>
+            <!-- A plain icon button on the same 28 px line, for headers and pane bars. -->
+            <Style x:Key="DesignIconButtonStyle" TargetType="Button">
+                <Setter Property="Width" Value="28" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="MinWidth" Value="28" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Foreground" Value="{ThemeResource DesignTextSecondaryBrush}" />
+                <Setter Property="CornerRadius" Value="{StaticResource DesignControlCornerRadius}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
             <!-- The spacing the Windows settings guidance gives between setting cards. -->
             <x:Double x:Key="SettingsCardSpacing">4</x:Double>

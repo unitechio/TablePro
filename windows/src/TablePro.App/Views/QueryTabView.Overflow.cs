@@ -149,7 +149,7 @@ public sealed partial class QueryTabView
             .ToList();
         foreach (var tool in intended.Where(tool => tool.Element.Visibility == Visibility.Visible))
         {
-            tool.Element.Measure(new Windows.Foundation.Size(double.PositiveInfinity, 36));
+            tool.Element.Measure(new Windows.Foundation.Size(double.PositiveInfinity, 32));
             if (tool.Element.DesiredSize.Width > 0)
             {
                 _toolWidths[tool.Element] = tool.Element.DesiredSize.Width;
@@ -158,7 +158,7 @@ public sealed partial class QueryTabView
 
         double WidthOf(ToolbarTool tool) => _toolWidths.GetValueOrDefault(tool.Element, 30) + 2;
         // The status text truncates first, as DataGrip's does; it keeps a readable share.
-        StatusPanel.Measure(new Windows.Foundation.Size(double.PositiveInfinity, 36));
+        StatusPanel.Measure(new Windows.Foundation.Size(double.PositiveInfinity, 32));
         var reserve = Math.Min(180, StatusPanel.DesiredSize.Width);
         var available = Commands.ActualWidth - 8 - reserve;
         var total = intended.Sum(WidthOf);

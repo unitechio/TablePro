@@ -27,8 +27,8 @@
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource BodyStrongTextBlockStyle}" />
             </CommandBar.Content>
-            <AppBarButton x:Uid="NewSavedFolderButton" x:Name="NewFolderButton" AutomationProperties.AutomationId="NewSavedFolderButton" Icon="NewFolder" Click="OnNewFolder" />
-            <AppBarButton x:Uid="CloseSavedQueriesButton" x:Name="CloseSavedQueriesButton" AutomationProperties.AutomationId="CloseSavedQueriesButton" Icon="Cancel" Click="OnClose" />
+            <AppBarButton x:Uid="NewSavedFolderButton" x:Name="NewFolderButton" AutomationProperties.AutomationId="NewSavedFolderButton" Icon="NewFolder" Click="OnNewFolder" Style="{StaticResource DesignToolButtonStyle}" />
+            <AppBarButton x:Uid="CloseSavedQueriesButton" x:Name="CloseSavedQueriesButton" AutomationProperties.AutomationId="CloseSavedQueriesButton" Icon="Cancel" Click="OnClose" Style="{StaticResource DesignToolButtonStyle}" />
         </CommandBar>
 
         <InfoBar

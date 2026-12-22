@@ -115,8 +115,7 @@
                         x:Uid="ScriptResultsClose"
                         Grid.Column="1"
                         AutomationProperties.AutomationId="ScriptResultsClose"
-                        Background="Transparent"
-                        BorderThickness="0"
+                        Style="{StaticResource DesignIconButtonStyle}"
                         Click="OnScriptPaneClose">
                         <SymbolIcon Symbol="Cancel" />
                     </Button>
@@ -216,6 +215,8 @@
                     AutomationProperties.AutomationId="ScriptListButton"
                     Background="Transparent"
                     BorderThickness="0"
+                    Height="28"
+                    Padding="8,0"
                     FontSize="12"
                     Click="OnScriptListToggled"
                     Visibility="Collapsed" />
@@ -225,6 +226,8 @@
                     AutomationProperties.AutomationId="TransposeButton"
                     Background="Transparent"
                     BorderThickness="0"
+                    Height="28"
+                    Padding="8,0"
                     FontSize="12"
                     Click="OnTransposeToggled" />
                 <Button
@@ -233,6 +236,8 @@
                     AutomationProperties.AutomationId="RecordButton"
                     Background="Transparent"
                     BorderThickness="0"
+                    Height="28"
+                    Padding="8,0"
                     FontSize="12"
                     Click="OnRecordView" />
                 <Button
@@ -241,6 +246,8 @@
                     AutomationProperties.AutomationId="ValueButton"
                     Background="Transparent"
                     BorderThickness="0"
+                    Height="28"
+                    Padding="8,0"
                     FontSize="12"
                     Click="OnValueView" />
                 <Button
@@ -249,6 +256,8 @@
                     AutomationProperties.AutomationId="AggregateButton"
                     Background="Transparent"
                     BorderThickness="0"
+                    Height="28"
+                    Padding="8,0"
                     FontSize="12"
                     Click="OnAggregateView" />
             </StackPanel>
@@ -258,11 +267,10 @@
                 x:Name="ResultOverflowButton"
                 Grid.Column="2"
                 AutomationProperties.AutomationId="ResultOverflowButton"
-                Background="Transparent"
-                BorderThickness="0"
+                Style="{StaticResource DesignIconButtonStyle}"
                 Click="OnResultOverflow"
                 Visibility="Collapsed">
-                <FontIcon FontSize="14" Glyph="&#xE712;" />
+                <FontIcon Glyph="&#xE712;" />
             </Button>
             <!-- How many rows the grid holds, as DataGrip's status line reads; the summary sits after it. -->
             <TextBlock

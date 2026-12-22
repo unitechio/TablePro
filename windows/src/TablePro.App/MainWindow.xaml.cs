@@ -33,9 +33,6 @@ public sealed partial class MainWindow : Window, IShell, IWorkspaceHost
     // A server that does not answer holds the exit only this long; the process ends what is left.
     private static readonly TimeSpan CloseLimit = TimeSpan.FromSeconds(5);
 
-    // The title bar's width below which Support TablePro would crowd the tags and the caption buttons.
-    private const double SupportButtonMinimumWidth = 1000;
-
     private readonly Workbench _workbench;
     private readonly MainWindow _primary;
     private readonly HomeView? _home;
@@ -920,8 +917,6 @@ public sealed partial class MainWindow : Window, IShell, IWorkspaceHost
         SetTitleBar(AppTitleBar);
         // The title bar sizes a header's click-through area when the header is set, not when its content resizes.
         TitleBarEnd.SizeChanged += (_, _) => AppTitleBar.RecomputeDragRegions();
-        // Pink sets the heart apart from the window's commands; a contrast theme keeps its own colours.
-        EngineIcons.Tint(SupportHeart, "pink");
         AppTitleBar.SizeChanged += (_, args) =>
         {
             if (args.NewSize.Width != args.PreviousSize.Width)
@@ -1321,6 +1316,7 @@ public sealed partial class MainWindow : Window, IShell, IWorkspaceHost
         open.View.CommandsChanged += async (_, _) => await OpenWaitingFilesAsync(open);
         open.View.CommandsChanged += async (_, _) => await OpenLinkTargetAsync(open);
         open.View.Host = this;
+        RailMenu(open);
         _open.Add(open);
         SessionChanged();
         if (IsPrimary)
@@ -1342,6 +1338,56 @@ public sealed partial class MainWindow : Window, IShell, IWorkspaceHost
         }
 
         return open;
+    }
+
+    // A rail item's own menu: a failed connection's badge is a state, not a trap, so the item
+    // can always be opened, reconnected, edited or taken off the rail from here.
+    private void RailMenu(OpenConnection open)
+    {
+        var menu = new MenuFlyout();
+        var show = new MenuFlyoutItem { Text = Strings.Get("RailOpenConnection"), Icon = new SymbolIcon(Symbol.OpenFile) };
+        AutomationProperties.SetAutomationId(show, "RailOpenConnection");
+        show.Click += (_, _) => Select(open);
+        menu.Items.Add(show);
+        if (open.ConnectionId is not null)
+        {
+            var edit = new MenuFlyoutItem
+            {
+                Text = Strings.Get("MenuEditConnection.Text"),
+                Icon = new SymbolIcon(Symbol.Edit),
+            };
+            AutomationProperties.SetAutomationId(edit, "RailEditConnection");
+            edit.Click += async (_, _) => await EditAsync(open).ConfigureAwait(true);
+            menu.Items.Add(edit);
+        }
+
+        var reconnect = new MenuFlyoutItem
+        {
+            Text = Strings.Get("MenuReconnect.Text"),
+            Icon = new SymbolIcon(Symbol.Refresh),
+        };
+        AutomationProperties.SetAutomationId(reconnect, "RailReconnectConnection");
+        reconnect.Click += async (_, _) =>
+        {
+            Select(open);
+            if (await ConfirmDisconnectAsync(open).ConfigureAwait(true))
+            {
+                _primary.DropSpare();
+                await open.DisconnectAsync(keepTabs: true).ConfigureAwait(true);
+                await open.ConnectAsync(byPerson: true).ConfigureAwait(true);
+            }
+        };
+        menu.Items.Add(reconnect);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var remove = new MenuFlyoutItem
+        {
+            Text = Strings.Get("RailRemoveConnection"),
+            Icon = new SymbolIcon(Symbol.Cancel),
+        };
+        AutomationProperties.SetAutomationId(remove, "RailRemoveConnection");
+        remove.Click += async (_, _) => await CloseConnectionAsync(open).ConfigureAwait(true);
+        menu.Items.Add(remove);
+        open.RailItem.ContextFlyout = menu;
     }
 
     private void Select(OpenConnection open)
@@ -1431,18 +1477,10 @@ public sealed partial class MainWindow : Window, IShell, IWorkspaceHost
         ShowTitleBarEnd();
     }
 
-    // Support TablePro is the workspace's alone; the Connections page has its own link, and the Help menu keeps it.
-    private void ShowTitleBarEnd()
-    {
-        SupportButton.Visibility = _cue is not null
-            && AppTitleBar.ActualWidth >= SupportButtonMinimumWidth
-            && SupportPrompt.Shows(_workbench.HasPaid)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        AppTitleBar.RightHeader = EnvironmentHost.Child is null && SupportButton.Visibility == Visibility.Collapsed
-            ? null
-            : TitleBarEnd;
-    }
+    // The title bar's right end holds only the connection's environment label; Support TablePro
+    // lives in the Help menu and on the Connections page, not as an ornament here.
+    private void ShowTitleBarEnd() =>
+        AppTitleBar.RightHeader = EnvironmentHost.Child is null ? null : TitleBarEnd;
 
     private void ShowHome()
     {

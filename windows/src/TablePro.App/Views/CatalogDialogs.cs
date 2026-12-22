@@ -214,7 +214,7 @@ internal static class CatalogDialogs
 
     private sealed class Form
     {
-        private readonly StackPanel _content = new() { Spacing = 12 };
+        private readonly StackPanel _content = new() { Spacing = 8 };
         private readonly TextBlock _statements = new()
         {
             FontFamily = new FontFamily(MonoFont),
@@ -234,7 +234,9 @@ internal static class CatalogDialogs
                 Content = new ScrollViewer { Content = _content, MaxHeight = 480 },
                 PrimaryButtonText = Strings.Get(verb),
                 CloseButtonText = Strings.Get("Cancel"),
-                DefaultButton = ContentDialogButton.Close,
+                // Creating is the dialog's point, so Enter creates; a drop or truncate still
+                // defaults to Cancel, where Enter cannot destroy anything.
+                DefaultButton = verb == "CreateAction" ? ContentDialogButton.Primary : ContentDialogButton.Close,
             };
             AutomationProperties.SetAutomationId(_statements, "CatalogStatements");
             if (message is not null)
@@ -268,7 +270,7 @@ internal static class CatalogDialogs
 
         public TextBox Text(string header, string automationId)
         {
-            var box = new TextBox { Header = Strings.Get(header) };
+            var box = new TextBox { Header = Strings.Get(header), MinHeight = 28, FontSize = 13 };
             AutomationProperties.SetAutomationId(box, automationId);
             _content.Children.Add(box);
             _watches.Add(refresh => box.TextChanged += (_, _) => refresh());

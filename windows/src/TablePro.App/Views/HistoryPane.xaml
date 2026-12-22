@@ -27,8 +27,8 @@
                     AutomationProperties.HeadingLevel="Level2"
                     Style="{StaticResource BodyStrongTextBlockStyle}" />
             </CommandBar.Content>
-            <AppBarButton x:Uid="ClearHistoryButton" x:Name="ClearHistoryButton" AutomationProperties.AutomationId="ClearHistoryButton" Icon="Delete" Click="OnClearHistory" />
-            <AppBarButton x:Uid="CloseHistoryButton" x:Name="CloseHistoryButton" AutomationProperties.AutomationId="CloseHistoryButton" Icon="Cancel" Click="OnClose" />
+            <AppBarButton x:Uid="ClearHistoryButton" x:Name="ClearHistoryButton" AutomationProperties.AutomationId="ClearHistoryButton" Icon="Delete" Click="OnClearHistory" Style="{StaticResource DesignToolButtonStyle}" />
+            <AppBarButton x:Uid="CloseHistoryButton" x:Name="CloseHistoryButton" AutomationProperties.AutomationId="CloseHistoryButton" Icon="Cancel" Click="OnClose" Style="{StaticResource DesignToolButtonStyle}" />
         </CommandBar>
 
         <AutoSuggestBox
