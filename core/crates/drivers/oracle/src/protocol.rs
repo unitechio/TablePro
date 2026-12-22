@@ -526,7 +526,7 @@ impl Session {
         let oracle_config = oracle_config
             .set_connect_string(&connect_string(config))
             .map_err(map_error)?;
-        let connection = oracledb::connect(oracle_config).map_err(map_error)?;
+        let connection = oracledb::connect(oracle_config).map_err(map_connect_error)?;
         let mut session = Self {
             connection,
             cursor: None,
@@ -1249,7 +1249,80 @@ fn ora_message(code: i64, message: &str) -> String {
     }
 }
 
+/// A connect failure, worded with the phase it died in: the TCP
+/// dial, the TNS handshake (where a listener may redirect the
+/// client to another host and port), or authentication. The beta
+/// client does not say which of the three, so the message names
+/// the whole span and the I/O cause below narrows it.
+fn map_connect_error(error: oracledb::Error) -> DriverError {
+    map_error_during(
+        error,
+        Some("while connecting (TCP dial, TNS handshake or authentication)"),
+    )
+}
+
 fn map_error(error: oracledb::Error) -> DriverError {
+    map_error_during(error, None)
+}
+
+/// The cause chain the beta client's Display drops: a stream
+/// failure prints only "stream operation failed", while the
+/// `std::io::Error` underneath (refused, reset, EOF, unreachable,
+/// with its OS error number) rides in `source()`. Without it a
+/// listener that accepts telnet yet resets the handshake is
+/// indistinguishable from a dead host.
+fn cause_detail(error: &oracledb::Error) -> String {
+    use std::error::Error as _;
+    let mut parts = Vec::new();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        if let Some(io_error) = cause.downcast_ref::<std::io::Error>() {
+            parts.push(io_detail(io_error));
+        } else {
+            parts.push(cause.to_string());
+        }
+        source = cause.source();
+    }
+    parts.dedup();
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!(": {}", parts.join(": "))
+    }
+}
+
+/// One I/O failure in words that separate the network cases: a
+/// refusal never reached a listener, a reset or EOF means the
+/// peer accepted and then dropped the handshake (a redirect to
+/// an unreachable address looks exactly like this), and an
+/// unreachable route points at the redirect target or a firewall
+/// between the two addresses.
+fn io_detail(error: &std::io::Error) -> String {
+    use std::io::ErrorKind;
+    let hint = match error.kind() {
+        ErrorKind::ConnectionRefused => "TCP connection refused; nothing is listening there, or a firewall rejected it",
+        ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::BrokenPipe => {
+            "the peer reset the connection; if telnet to the listener works, the listener may be redirecting to another host/port that resets or is unreachable, or the server process died during the handshake"
+        }
+        ErrorKind::UnexpectedEof => {
+            "the peer closed the connection mid-handshake (EOF); if telnet to the listener works, check for a listener redirect to another host/port"
+        }
+        ErrorKind::TimedOut | ErrorKind::WouldBlock => {
+            "the connection timed out; a firewall may be dropping the traffic, possibly to a redirect target"
+        }
+        ErrorKind::AddrNotAvailable | ErrorKind::NetworkUnreachable | ErrorKind::HostUnreachable => {
+            "the address is unreachable; a listener redirect may point at an address this machine cannot route to"
+        }
+        ErrorKind::PermissionDenied => "the operating system or a firewall denied the connection",
+        _ => "network I/O failed",
+    };
+    match error.raw_os_error() {
+        Some(code) => format!("{hint} ({error}, OS error {code})"),
+        None => format!("{hint} ({error})"),
+    }
+}
+
+fn map_error_during(error: oracledb::Error, phase: Option<&str>) -> DriverError {
     use oracledb::ErrorKind;
     match error.kind() {
         ErrorKind::DbError(db_error) => {
@@ -1289,7 +1362,7 @@ fn map_error(error: oracledb::Error) -> DriverError {
         }
         ErrorKind::TlsOperation => DriverError::Tls {
             failure: TlsFailure::Other,
-            detail: error.to_string(),
+            detail: format!("{error}{}", cause_detail(&error)),
         },
         ErrorKind::ServerVersionNotSupported => DriverError::Protocol(
             "the thin driver speaks to Oracle Database 12 and later; this server is older".to_owned(),
@@ -1297,7 +1370,11 @@ fn map_error(error: oracledb::Error) -> DriverError {
         ErrorKind::TnsAliasNotFound(alias, _) => DriverError::Protocol(format!(
             "the TNS alias {alias:?} was not found in tnsnames.ora; set TNS_ADMIN to the folder that holds it, or use the Long format"
         )),
-        _ => DriverError::Protocol(format!("Oracle thin driver: {error}")),
+        _ => DriverError::Protocol(format!(
+            "Oracle thin driver: {error}{}{}",
+            cause_detail(&error),
+            phase.map(|phase| format!(" ({phase})")).unwrap_or_default()
+        )),
     }
 }
 /// One bound value as a cell. The dialect wraps the marker in a
@@ -1593,6 +1670,46 @@ mod tests {
             "ORA-02003: invalid USERENV parameter"
         );
         assert_eq!(ora_message(0, "no code"), "no code");
+    }
+
+    #[test]
+    fn a_stream_failure_keeps_its_io_cause() {
+        // The beta Display alone is "stream operation failed"; the
+        // reset and its OS number must reach the person.
+        #[cfg(windows)]
+        let error = oracledb::Error::from(std::io::Error::from_raw_os_error(10054));
+        #[cfg(not(windows))]
+        let error = oracledb::Error::from(std::io::Error::from_raw_os_error(104));
+        let DriverError::Protocol(message) = map_connect_error(error) else {
+            panic!("a stream failure maps to Protocol");
+        };
+        assert!(message.contains("stream operation failed"), "{message}");
+        assert!(message.contains("reset"), "{message}");
+        #[cfg(windows)]
+        assert!(message.contains("10054"), "{message}");
+        #[cfg(not(windows))]
+        assert!(message.contains("104"), "{message}");
+        assert!(message.contains("TNS handshake"), "{message}");
+    }
+
+    #[test]
+    fn a_refusal_and_an_eof_read_differently() {
+        let refused = oracledb::Error::from(std::io::Error::new(
+            std::io::ErrorKind::ConnectionRefused,
+            "refused",
+        ));
+        let DriverError::Protocol(message) = map_error(refused) else {
+            panic!("a refusal maps to Protocol");
+        };
+        assert!(message.contains("connection refused"), "{message}");
+        let eof = oracledb::Error::from(std::io::Error::new(
+            std::io::ErrorKind::UnexpectedEof,
+            "eof",
+        ));
+        let DriverError::Protocol(message) = map_error(eof) else {
+            panic!("an EOF maps to Protocol");
+        };
+        assert!(message.contains("EOF"), "{message}");
     }
 
     #[test]
